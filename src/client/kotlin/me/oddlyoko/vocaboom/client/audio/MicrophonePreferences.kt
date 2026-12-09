@@ -3,6 +3,7 @@ package me.oddlyoko.vocaboom.client.audio
 import com.google.gson.Gson
 import com.google.gson.JsonParser
 import me.oddlyoko.vocaboom.Vocaboom
+import me.oddlyoko.vocaboom.util.writeStringAtomically
 import net.fabricmc.loader.api.FabricLoader
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
@@ -127,8 +128,7 @@ internal object MicrophonePreferences {
         val file = file ?: return
         try {
             Files.createDirectories(file.parent)
-            Files.writeString(
-                file,
+            file.writeStringAtomically(
                 "{\n" +
                     "  \"no_microphone\": $noMicrophone,\n" +
                     "  \"input_gain\": $inputGain,\n" +
@@ -139,9 +139,9 @@ internal object MicrophonePreferences {
                     "  \"primary_language\": ${quote(primaryLanguage)},\n" +
                     "  \"secondary_language\": ${quote(secondaryLanguage)}\n" +
                     "}\n",
-                StandardCharsets.UTF_8,
             )
-        } catch (ignored: Exception) {
+        } catch (exception: Exception) {
+            Vocaboom.LOGGER.warn("Impossible d'enregistrer {}", file, exception)
         }
     }
 

@@ -1,7 +1,10 @@
 package me.oddlyoko.vocaboom.client.audio
 
+import me.oddlyoko.vocaboom.Vocaboom
+import me.oddlyoko.vocaboom.util.writeBytesAtomically
 import me.oddlyoko.vocaboom.voicechat.VocaboomVoiceChatPlugin
 import net.fabricmc.loader.api.FabricLoader
+import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.util.Properties
 import javax.sound.sampled.AudioFormat
@@ -122,8 +125,10 @@ internal object AudioDeviceManager {
             }
             properties.putIfAbsent(JAVA_MICROPHONE_KEY, "false")
             Files.createDirectories(file.parent)
-            Files.newOutputStream(file).use { properties.store(it, "Choix audio synchronisés par Vocaboom") }
-        } catch (ignored: Exception) {
+            val bytes = ByteArrayOutputStream().also { properties.store(it, "Choix audio synchronisés par Vocaboom") }.toByteArray()
+            file.writeBytesAtomically(bytes)
+        } catch (exception: Exception) {
+            Vocaboom.LOGGER.warn("Impossible de mettre à jour {}", file, exception)
         }
     }
 

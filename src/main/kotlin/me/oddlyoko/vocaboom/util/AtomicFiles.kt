@@ -7,9 +7,12 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 
 /** Writes through a sibling temp file then renames it, so a crash mid-write never leaves a truncated file. */
-fun Path.writeStringAtomically(text: String) {
+fun Path.writeStringAtomically(text: String) = writeBytesAtomically(text.toByteArray(StandardCharsets.UTF_8))
+
+/** [writeStringAtomically] for content that is not UTF-8 text, such as a `.properties` file. */
+fun Path.writeBytesAtomically(bytes: ByteArray) {
     val temp = resolveSibling("$fileName.tmp")
-    Files.writeString(temp, text, StandardCharsets.UTF_8)
+    Files.write(temp, bytes)
     try {
         Files.move(temp, this, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
     } catch (ignored: AtomicMoveNotSupportedException) {

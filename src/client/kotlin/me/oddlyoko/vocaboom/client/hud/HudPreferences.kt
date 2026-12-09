@@ -4,6 +4,7 @@ import com.google.gson.GsonBuilder
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import me.oddlyoko.vocaboom.Vocaboom
+import me.oddlyoko.vocaboom.util.writeStringAtomically
 import net.fabricmc.loader.api.FabricLoader
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
@@ -88,8 +89,9 @@ internal object HudPreferences {
                 entry.addProperty("visible", setting.visible)
                 root.add(element.id, entry)
             }
-            Files.writeString(file, "${GSON.toJson(root)}\n", StandardCharsets.UTF_8)
-        } catch (ignored: Exception) {
+            file.writeStringAtomically("${GSON.toJson(root)}\n")
+        } catch (exception: Exception) {
+            Vocaboom.LOGGER.warn("Impossible d'enregistrer {}", file, exception)
         }
     }
 
