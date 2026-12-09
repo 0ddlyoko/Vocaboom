@@ -14,6 +14,12 @@ Prérequis : un JDK **25 ou plus** pour lancer Gradle (le mod est compilé pour 
 Le jar sort dans `build/libs/vocaboom-<version>.jar`. Il va dans `mods/` **du serveur et de chaque joueur**, avec
 Fabric API et Simple Voice Chat. Fabric Language Kotlin est inclus dans le jar.
 
+## Publier une version
+
+GitHub Actions compile et teste à chaque push et pull request (le jar est téléchargeable dans l'onglet *Actions*).
+Sur `master`, si la version `mod_version` de `gradle.properties` n'a pas encore de release, le workflow crée la release
+`v<version>` avec le jar. Pour publier : augmenter `mod_version`, commiter, pousser.
+
 ## Organisation
 
 - `src/main/kotlin` : code commun (serveur + client).

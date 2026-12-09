@@ -1,0 +1,44 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Build and test
+        run: ./gradlew build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vocaboom
+          path: build/libs/*.jar
+
+      - name: Release the version if it is new
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^mod_version=//p' gradle.properties)
+          tag="v$version"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "La release $tag existe déjà : rien à publier (augmenter mod_version pour en créer une)."
+            exit 0
+          fi
+          gh release create "$tag" build/libs/vocaboom-*.jar --target "$GITHUB_SHA" --title "Vocaboom $version" --generate-notes
