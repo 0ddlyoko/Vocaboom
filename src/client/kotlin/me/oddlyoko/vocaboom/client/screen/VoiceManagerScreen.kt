@@ -360,12 +360,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
     }
 
     private fun drawDashboard(context: GuiGraphicsExtractor, l: Layout, mouseX: Int, mouseY: Int) {
-        val x = l.contentX + 6
-        val y = l.contentY + 5
-        val w = l.contentW - 12
-        val gap = if (compact()) 5 else 10
-        val cardW = (w - gap) / 2
-        val topH = max(50, min(if (compact()) 68 else 108, (l.contentH - gap) / 2))
+        val (x, y, w, gap, cardW, topH) = dashboardLayout(l)
         val micHover = inside(mouseX.toDouble(), mouseY.toDouble(), x, y, cardW, topH)
         panel(context, x, y, cardW, topH, if (micHover) SURFACE_2 else SURFACE, if (micHover) PURPLE else BORDER)
         label(context, "MICROPHONE", x + 10, y + 9, PURPLE)
@@ -1126,10 +1121,8 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
 
             val handled = when (tab) {
                 Tab.DASHBOARD -> {
-                    val w = l.contentW - 12
-                    val cardW = (w - (if (compact()) 5 else 10)) / 2
-                    val topH = max(50, min(if (compact()) 68 else 108, (l.contentH - 5) / 2))
-                    if (inside(mouseX, mouseY, l.contentX + 6, l.contentY + 5, cardW, topH)) {
+                    val d = dashboardLayout(l)
+                    if (inside(mouseX, mouseY, d.x, d.y, d.cardW, d.topH)) {
                         VocaboomClient.toggleVoiceFromManager()
                         true
                     } else {
@@ -2004,6 +1997,12 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
     /** Sidebar spacing: 38 px per tab, tightened so every tab stays above the footer on short windows. */
     private fun navStep(l: Layout): Int = min(38, (l.h - 106) / Tab.entries.size)
 
+    private fun dashboardLayout(l: Layout): DashboardLayout {
+        val w = l.contentW - 12
+        val gap = if (compact()) 5 else 10
+        return DashboardLayout(l.contentX + 6, l.contentY + 5, w, gap, (w - gap) / 2, max(50, min(if (compact()) 68 else 108, (l.contentH - gap) / 2)))
+    }
+
     private fun teamLayout(l: Layout): TeamLayout {
         val x = l.contentX + 6
         val y = l.contentY + 5
@@ -2075,6 +2074,9 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
 
         fun bottom(): Int = y + h
     }
+
+    /** The microphone card (x, y, cardW, topH) is also the dashboard's only click target. */
+    private data class DashboardLayout(val x: Int, val y: Int, val w: Int, val gap: Int, val cardW: Int, val topH: Int)
 
     private data class AccessLayout(
         val x: Int,
