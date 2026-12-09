@@ -10,6 +10,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.Identifier
+import net.minecraft.world.entity.EntityTypes
 import net.minecraft.world.item.BlockItem
 import net.minecraft.world.item.Items
 import java.nio.charset.StandardCharsets
@@ -77,7 +78,7 @@ internal class LanguageItemMatcher {
         }
         for (type in BuiltInRegistries.ENTITY_TYPE) {
             val id = BuiltInRegistries.ENTITY_TYPE.getKey(type)
-            if (id != Identifier.fromNamespaceAndPath("minecraft", "player")) {
+            if (type != EntityTypes.PLAYER) {
                 val target = Target("entity", id)
                 addTranslated(translations, type.descriptionId, target, aliases, tokens, ambiguous)
                 if (language == "en_us") {
@@ -231,7 +232,7 @@ internal class LanguageItemMatcher {
         private fun valid(type: String, id: Identifier): Boolean = when (type) {
             "item" -> BuiltInRegistries.ITEM.containsKey(id)
             "block" -> BuiltInRegistries.BLOCK.containsKey(id)
-            "entity" -> BuiltInRegistries.ENTITY_TYPE.containsKey(id) && id != Identifier.fromNamespaceAndPath("minecraft", "player")
+            "entity" -> BuiltInRegistries.ENTITY_TYPE.containsKey(id) && BuiltInRegistries.ENTITY_TYPE.getValue(id) != EntityTypes.PLAYER
             "potion" -> id.namespace == "minecraft"
             "family" -> true
             else -> false

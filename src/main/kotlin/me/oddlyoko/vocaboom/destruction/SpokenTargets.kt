@@ -18,8 +18,9 @@ import net.minecraft.resources.Identifier
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.tags.TagKey
 import net.minecraft.world.entity.Entity
-import net.minecraft.world.entity.MobCategory
 import net.minecraft.world.entity.EntitySpawnReason
+import net.minecraft.world.entity.EntityTypes
+import net.minecraft.world.entity.MobCategory
 import net.minecraft.world.entity.item.ItemEntity
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
@@ -33,7 +34,8 @@ import net.minecraft.world.level.entity.EntityTypeTest
  * ([ServerFamilies]), which then wins.
  */
 object SpokenTargets {
-    private const val HOSTILE_TRIGGER_RADIUS = 6
+    /** Hostile mobs within this many blocks of the speaker are removed by their name. */
+    const val HOSTILE_TRIGGER_RADIUS = 6
 
     /** Resolves what the speaker named and removes it according to the server rules. */
     fun handle(player: ServerPlayer, payload: SpokenItemPayload) {
@@ -77,7 +79,7 @@ object SpokenTargets {
     }
 
     private fun handleSpokenEntity(player: ServerPlayer, id: Identifier) {
-        if (!BuiltInRegistries.ENTITY_TYPE.containsKey(id) || id == Identifier.fromNamespaceAndPath("minecraft", "player")) {
+        if (!BuiltInRegistries.ENTITY_TYPE.containsKey(id) || BuiltInRegistries.ENTITY_TYPE.getValue(id) == EntityTypes.PLAYER) {
             return
         }
         val type = BuiltInRegistries.ENTITY_TYPE.getValue(id)

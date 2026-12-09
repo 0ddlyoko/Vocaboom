@@ -18,6 +18,7 @@ import me.oddlyoko.vocaboom.client.screen.Palette.RED
 import me.oddlyoko.vocaboom.client.screen.Palette.SURFACE
 import me.oddlyoko.vocaboom.client.screen.Palette.SURFACE_2
 import me.oddlyoko.vocaboom.client.screen.Palette.WHITE
+import me.oddlyoko.vocaboom.destruction.SpokenTargets
 import me.oddlyoko.vocaboom.network.DictionaryUpdatePayload
 import me.oddlyoko.vocaboom.network.FamiliesUpdatePayload
 import me.oddlyoko.vocaboom.network.ManagerSettingsPayload
@@ -36,6 +37,7 @@ import net.minecraft.core.registries.Registries
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
 import net.minecraft.util.FormattedCharSequence
+import net.minecraft.world.entity.EntityTypes
 import net.minecraft.world.item.Items
 import java.util.Locale
 import kotlin.math.max
@@ -399,7 +401,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         panel(context, x2, y, w - cardW - gap, topH, SURFACE, BORDER)
         label(context, "SERVEUR", x2 + 10, y + 9, CYAN)
         val settings = ManagerClientState.settings()
-        val summary = "${settings.entityRadius} blocs passifs · 6 hostiles · +${settings.hostileSpawnCount} · rayon chunks ${settings.chunkRadius}"
+        val summary = "${settings.entityRadius} blocs passifs · ${SpokenTargets.HOSTILE_TRIGGER_RADIUS} hostiles · +${settings.hostileSpawnCount} · rayon chunks ${settings.chunkRadius}"
         context.text(font, trim(summary, w - cardW - gap - 20), x2 + 10, y + 27, WHITE)
         if (topH >= 75) {
             context.text(font, "Réglages synchronisés", x2 + 10, y + 45, MUTED)
@@ -2224,7 +2226,8 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             "family" -> ManagerClientState.familyNames().map { TargetOption(it, "${Vocaboom.MOD_ID}:$it") }
             "block" -> registryOptions(BuiltInRegistries.BLOCK) { it.name.string }
             "item" -> registryOptions(BuiltInRegistries.ITEM) { Component.translatable(it.descriptionId).string }
-            "entity" -> registryOptions(BuiltInRegistries.ENTITY_TYPE) { it.description.string }.filter { it.id != "minecraft:player" }
+            "entity" -> registryOptions(BuiltInRegistries.ENTITY_TYPE) { it.description.string }
+                .filter { BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(it.id)) != EntityTypes.PLAYER }
             "potion" -> potionOptions()
             else -> listOf()
         }.sortedBy { it.label.lowercase(Locale.FRENCH) }
@@ -2276,7 +2279,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             registry.addAll(LanguageItemMatcher.potionDictionaryEntries(Minecraft.getInstance()))
             for (type in BuiltInRegistries.ENTITY_TYPE) {
                 val id = BuiltInRegistries.ENTITY_TYPE.getKey(type)
-                if (id != Identifier.fromNamespaceAndPath("minecraft", "player")) {
+                if (type != EntityTypes.PLAYER) {
                     registry.add(arrayOf(type.description.string, "Entité · $id"))
                 }
             }
