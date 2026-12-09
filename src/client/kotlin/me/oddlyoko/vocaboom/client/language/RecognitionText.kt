@@ -44,6 +44,10 @@ internal object RecognitionText {
         }
     }
 
+    /** Every alias spoken in [normalizedText], longest first: "pomme de terre" also says "pomme" and "terre". */
+    fun aliasesIn(normalizedText: String, aliases: Collection<String>): List<String> =
+        aliases.filter { containsAlias(normalizedText, it) }.sortedByDescending { it.length }
+
     fun isUsableAlias(normalizedAlias: String): Boolean {
         if (normalizedAlias.isBlank()) return false
         val codePoints = normalizedAlias.codePointCount(0, normalizedAlias.length)

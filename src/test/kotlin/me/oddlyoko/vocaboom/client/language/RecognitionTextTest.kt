@@ -25,4 +25,10 @@ class RecognitionTextTest {
         assertTrue(RecognitionText.containsAlias("du minerai de fer", "minerai de fer"))
         assertFalse(RecognitionText.containsAlias("dehors", "or"))
     }
+
+    @Test
+    fun `every alias of the phrase is found, longest first`() {
+        val aliases = listOf("pomme", "terre", "pomme de terre", "pomme doree", "or")
+        assertEquals(listOf("pomme de terre", "pomme", "terre"), RecognitionText.aliasesIn("une pomme de terre", aliases))
+    }
 }

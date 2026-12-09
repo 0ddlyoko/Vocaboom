@@ -37,13 +37,9 @@ internal class VoiceRecognitionService(
     private var worker: Thread? = null
 
     @Volatile
-    private var lastSend = 0L
-
-    @Volatile
     private var lastPartialCheck = 0L
 
-    @Volatile
-    private var lastItem = ""
+    private val lastSends = ConcurrentHashMap<String, Long>()
     private val lastPartials = ConcurrentHashMap<String, String>()
 
     @Volatile
@@ -240,13 +236,12 @@ internal class VoiceRecognitionService(
             return
         }
         lastTranscript = "${language.uppercase()} · ${if (partial) "$text …" else text}"
-        matcher.match(language, text).ifPresent { match ->
+        for (match in matcher.matchAll(language, text)) {
             val now = System.currentTimeMillis()
             val id = match.id.toString()
             val target = "${match.type}:$id"
-            if (target != lastItem || now - lastSend >= 2000L) {
-                lastItem = target
-                lastSend = now
+            if (now - (lastSends[target] ?: 0L) >= 2000L) {
+                lastSends[target] = now
                 client.execute {
                     if (client.connection != null && ClientPlayNetworking.canSend(SpokenItemPayload.ID)) {
                         ClientPlayNetworking.send(SpokenItemPayload(match.type, id))

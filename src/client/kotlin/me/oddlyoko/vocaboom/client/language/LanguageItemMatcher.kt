@@ -40,15 +40,12 @@ internal class LanguageItemMatcher {
         rebuild(client)
     }
 
-    fun match(language: String, recognizedText: String): Optional<Match> {
-        val aliases = byLanguage[language]
-        if (aliases.isNullOrEmpty()) return Optional.empty()
-        val normalized = normalize(recognizedText)
-        val best = aliases.entries
-            .filter { RecognitionText.containsAlias(normalized, it.key) }
-            .maxByOrNull { it.key.length }
-            ?: return Optional.empty()
-        return Optional.of(Match(best.value.type, best.value.id, best.key, language))
+    /** One match per distinct target named in [recognizedText], keeping the longest alias that names it. */
+    fun matchAll(language: String, recognizedText: String): List<Match> {
+        val aliases = byLanguage[language] ?: return emptyList()
+        return RecognitionText.aliasesIn(normalize(recognizedText), aliases.keys)
+            .map { alias -> aliases.getValue(alias).let { Match(it.type, it.id, alias, language) } }
+            .distinctBy { it.type to it.id }
     }
 
     private fun registerMinecraftRegistry(client: Minecraft, language: String, translations: JsonObject, aliases: MutableMap<String, Target>) {
