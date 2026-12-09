@@ -11,7 +11,6 @@ import me.oddlyoko.vocaboom.voicechat.VocaboomVoiceChatPlugin
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking
 import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component
-import org.vosk.Model
 import org.vosk.Recognizer
 import java.nio.file.Files
 import java.util.concurrent.ArrayBlockingQueue
@@ -141,10 +140,10 @@ internal class VoiceRecognitionService(
             return
         }
         VocaboomVoiceChatPlugin.setClientAudioSink(sharedAudioSink)
-        captureDescription = "Simple Voice Chat · 48 kHz / 16 bits · ${languagePacks.size} langue(s)"
         var sessions: List<ModelSession> = emptyList()
         try {
             sessions = openSessions()
+            captureDescription = "Simple Voice Chat · 48 kHz / 16 bits · ${languagePacks.size} langue(s)"
             while (running.get() && !Thread.currentThread().isInterrupted) {
                 val frame = sharedAudio.poll(250L, TimeUnit.MILLISECONDS)
                 if (frame != null) {
@@ -212,14 +211,9 @@ internal class VoiceRecognitionService(
     private fun openSessions(): List<ModelSession> {
         val result = ArrayList<ModelSession>()
         try {
+            captureDescription = "Chargement du modèle vocal…"
             for (pack in languagePacks) {
-                val model = Model(pack.model.toString())
-                try {
-                    result.add(ModelSession(pack.id, model, Recognizer(model, RECOGNITION_RATE)))
-                } catch (exception: Exception) {
-                    model.close()
-                    throw exception
-                }
+                result.add(ModelSession(pack.id, Recognizer(ModelCache.get(pack.model), RECOGNITION_RATE)))
             }
             return result
         } catch (exception: Exception) {
@@ -417,7 +411,7 @@ internal class VoiceRecognitionService(
         }
     }
 
-    private data class ModelSession(val language: String, val model: Model, val recognizer: Recognizer)
+    private data class ModelSession(val language: String, val recognizer: Recognizer)
 
     companion object {
         private const val RECOGNITION_RATE = 16000.0f
@@ -444,11 +438,6 @@ internal class VoiceRecognitionService(
             for (session in sessions) {
                 try {
                     session.recognizer.close()
-                } catch (ignored: Exception) {
-                }
-
-                try {
-                    session.model.close()
                 } catch (ignored: Exception) {
                 }
             }

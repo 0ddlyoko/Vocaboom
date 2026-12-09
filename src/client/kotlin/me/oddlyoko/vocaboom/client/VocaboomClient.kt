@@ -3,6 +3,7 @@ package me.oddlyoko.vocaboom.client
 import com.mojang.blaze3d.platform.InputConstants
 import me.oddlyoko.vocaboom.client.audio.AudioDeviceManager
 import me.oddlyoko.vocaboom.client.audio.MicrophonePreferences
+import me.oddlyoko.vocaboom.client.audio.ModelCache
 import me.oddlyoko.vocaboom.client.audio.VoiceRecognitionService
 import me.oddlyoko.vocaboom.client.hud.HudPreferences
 import me.oddlyoko.vocaboom.client.hud.TeamBaseHud
@@ -235,8 +236,10 @@ object VocaboomClient : ClientModInitializer {
         Minecraft.getInstance().setScreen(LanguageSetupScreen(parent, false))
     }
 
+    /** Called after a language change or a pack (re)installation: cached models may be stale. */
     fun reloadLanguageConfiguration() {
         val client = Minecraft.getInstance()
+        ModelCache.clear()
         reloadVoice(client, client.level != null && !MicrophonePreferences.noMicrophone())
     }
 
@@ -267,9 +270,13 @@ object VocaboomClient : ClientModInitializer {
     private fun reloadVoice(client: Minecraft, start: Boolean) {
         voice?.stop()
         MATCHER.rebuild(client)
-        voice = VoiceRecognitionService(client, MATCHER, LanguagePackManager.activePacks())
-        if (start && !MicrophonePreferences.noMicrophone()) {
-            voice?.start()
+        val packs = LanguagePackManager.activePacks()
+        voice = VoiceRecognitionService(client, MATCHER, packs)
+        if (!MicrophonePreferences.noMicrophone()) {
+            ModelCache.preload(packs.map { it.model })
+            if (start) {
+                voice?.start()
+            }
         }
     }
 
