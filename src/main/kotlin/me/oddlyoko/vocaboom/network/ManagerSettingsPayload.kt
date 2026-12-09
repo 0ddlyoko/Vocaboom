@@ -25,7 +25,8 @@ data class ManagerSettingsPayload(
         const val HOSTILE_ENTITIES = 16
         const val MICROPHONE_ENFORCEMENT = 32
         const val ALL_PLAYERS = 64
-        const val ALL_FLAGS = 127
+        const val DROP_CONTENTS = 128
+        const val ALL_FLAGS = 255
         const val DEFAULT_FLAGS = ALL_FLAGS and ALL_PLAYERS.inv()
         val ID = CustomPacketPayload.Type<ManagerSettingsPayload>(Identifier.fromNamespaceAndPath(Vocaboom.MOD_ID, "manager_settings"))
         val CODEC: StreamCodec<RegistryFriendlyByteBuf, ManagerSettingsPayload> =

@@ -6,6 +6,7 @@ import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.Container
+import net.minecraft.world.Containers
 import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Blocks
@@ -23,9 +24,10 @@ object LoadedChunkPurgeManager {
 
     /**
      * Queues the removal of [blocks] in the loaded chunks around the speaker, or around every online player when
-     * [allPlayers] is set. A purge already queued for the same blocks and the same scope is not queued twice.
+     * [allPlayers] is set. Containers spill their contents on the ground when [dropContents] is set, otherwise the
+     * contents are destroyed with the block. A purge already queued for the same blocks and the same scope is not queued twice.
      */
-    fun schedule(server: MinecraftServer, initiator: ServerPlayer, blocks: Set<Block>, chunkRadius: Int, allPlayers: Boolean) {
+    fun schedule(server: MinecraftServer, initiator: ServerPlayer, blocks: Set<Block>, chunkRadius: Int, allPlayers: Boolean, dropContents: Boolean) {
         val jobs = JOBS.getOrPut(server) { ArrayDeque() }
         val scope = if (allPlayers) null else initiator.uuid
         if (jobs.any { it.blocks == blocks && it.scope == scope }) {
@@ -34,7 +36,7 @@ object LoadedChunkPurgeManager {
         val players = if (allPlayers) server.playerList.players.sortedBy { if (it.uuid == initiator.uuid) 0 else 1 } else listOf(initiator)
         val chunks = loadedChunksAround(players, chunkRadius)
         if (chunks.isNotEmpty()) {
-            jobs.add(PurgeJob(initiator.uuid, scope, blocks.toSet(), chunks))
+            jobs.add(PurgeJob(initiator.uuid, scope, blocks.toSet(), chunks, dropContents))
         }
     }
 
@@ -92,7 +94,13 @@ object LoadedChunkPurgeManager {
         fun distanceSquared(): Int = x * x + z * z
     }
 
-    private class PurgeJob(private val initiatorUuid: UUID, val scope: UUID?, val blocks: Set<Block>, private val chunks: List<LoadedChunk>) {
+    private class PurgeJob(
+        private val initiatorUuid: UUID,
+        val scope: UUID?,
+        val blocks: Set<Block>,
+        private val chunks: List<LoadedChunk>,
+        private val dropContents: Boolean,
+    ) {
         private val cursor = BlockPos.MutableBlockPos()
         private var chunkIndex = 0
         private var localX = 0
@@ -122,6 +130,9 @@ object LoadedChunkPurgeManager {
                 }
                 val blockEntity = loaded.world.getBlockEntity(cursor)
                 if (blockEntity is Container) {
+                    if (dropContents) {
+                        Containers.dropContents(loaded.world, cursor, blockEntity)
+                    }
                     blockEntity.clearContent()
                     blockEntity.setChanged()
                 }

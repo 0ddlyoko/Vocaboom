@@ -5,6 +5,7 @@ import me.oddlyoko.vocaboom.config.VocaboomConfig
 import me.oddlyoko.vocaboom.dictionary.ServerFamilies
 import me.oddlyoko.vocaboom.network.ManagerSettingsPayload.Companion.ALL_PLAYERS
 import me.oddlyoko.vocaboom.network.ManagerSettingsPayload.Companion.BLOCKS
+import me.oddlyoko.vocaboom.network.ManagerSettingsPayload.Companion.DROP_CONTENTS
 import me.oddlyoko.vocaboom.network.ManagerSettingsPayload.Companion.GROUND_ITEMS
 import me.oddlyoko.vocaboom.network.ManagerSettingsPayload.Companion.HOSTILE_ENTITIES
 import me.oddlyoko.vocaboom.network.ManagerSettingsPayload.Companion.INVENTORIES
@@ -69,7 +70,7 @@ object SpokenTargets {
                 }
                 removeInventoriesAndGroundItems(player, targetItems)
                 if (targetBlocks.isNotEmpty() && VocaboomConfig.enabled(BLOCKS)) {
-                    LoadedChunkPurgeManager.schedule(player.level().server, player, targetBlocks, VocaboomConfig.chunkRadius(), VocaboomConfig.enabled(ALL_PLAYERS))
+                    LoadedChunkPurgeManager.schedule(player.level().server, player, targetBlocks, VocaboomConfig.chunkRadius(), VocaboomConfig.enabled(ALL_PLAYERS), VocaboomConfig.enabled(DROP_CONTENTS))
                 }
             }
         }

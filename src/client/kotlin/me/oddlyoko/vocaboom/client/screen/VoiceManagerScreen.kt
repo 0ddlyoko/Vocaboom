@@ -405,7 +405,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         if (bh > 15) {
             panel(context, x, by, w, bh, SURFACE, BORDER)
             label(context, "EFFETS ACTIFS", x + 10, by + 8, WHITE)
-            val names = arrayOf("Blocs", "Invent.", "Au sol", "Passifs", "Hostiles", "Pièges", "Tous")
+            val names = arrayOf("Blocs", "Invent.", "Au sol", "Passifs", "Hostiles", "Pièges", "Tous", "Contenu")
             val flags = RULE_FLAGS
             val cellW = max(1, (w - 20) / names.size)
 
@@ -595,9 +595,9 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         val togglesY = y + numericH + 4
         val available = max(1, applyY - togglesY - 4)
         val labels = if (compact()) {
-            arrayOf("Blocs", "Inventaires", "Objets au sol", "Passifs", "Hostiles", "Pièges micro", "Tous joueurs")
+            arrayOf("Blocs", "Inventaires", "Objets au sol", "Passifs", "Hostiles", "Pièges micro", "Tous joueurs", "Lâcher contenu")
         } else {
-            arrayOf("Purge des blocs", "Inventaires", "Objets au sol", "Entités non hostiles", "Entités hostiles", "Pièges si micro coupé", "Tous les joueurs")
+            arrayOf("Purge des blocs", "Inventaires", "Objets au sol", "Entités non hostiles", "Entités hostiles", "Pièges si micro coupé", "Tous les joueurs", "Lâcher le contenu")
         }
         val details = arrayOf(
             "Rayon réglable · plafond 256",
@@ -607,6 +607,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             "Type prononcé à 6 blocs",
             "Temporaires et non mortels",
             "Blocs, inventaires et sol de tous les joueurs",
+            "Coffres, fours… vident leur contenu au sol",
         )
         val flags = RULE_FLAGS
         val columns = if (compact()) 2 else 1
@@ -2190,6 +2191,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             ManagerSettingsPayload.HOSTILE_ENTITIES,
             ManagerSettingsPayload.MICROPHONE_ENFORCEMENT,
             ManagerSettingsPayload.ALL_PLAYERS,
+            ManagerSettingsPayload.DROP_CONTENTS,
         )
         private const val BG = 0xFF070A12.toInt()
         private const val SURFACE = 0xFF101726.toInt()
