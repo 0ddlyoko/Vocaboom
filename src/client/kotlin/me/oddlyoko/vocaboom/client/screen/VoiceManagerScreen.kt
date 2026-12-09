@@ -309,18 +309,16 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         context.centeredText(font, "VB", l.x + 35, l.y + 31, 0xFFDED3FF.toInt())
         context.text(font, "VOCA", l.x + 64, l.y + 22, WHITE)
         context.text(font, "BOOM", l.x + 64, l.y + 38, PURPLE)
-        val navY = l.y + 76
-
         for ((i, value) in Tab.entries.withIndex()) {
-            val y = navY + i * navStep(l)
+            val r = tabRect(l, i)
             val selected = tab == value
-            val hover = inside(mouseX.toDouble(), mouseY.toDouble(), l.x + 12, y, l.sideW - 25, 29)
+            val hover = r.contains(mouseX.toDouble(), mouseY.toDouble())
             if (selected || hover) {
-                panel(context, l.x + 12, y, l.sideW - 25, 29, if (selected) 0xFF211D3C.toInt() else SURFACE, if (selected) PURPLE else BORDER)
+                panel(context, r.x, r.y, r.w, r.h, if (selected) 0xFF211D3C.toInt() else SURFACE, if (selected) PURPLE else BORDER)
             }
 
-            context.text(font, value.shortLabel, l.x + 23, y + 10, if (selected) PURPLE else MUTED)
-            context.text(font, value.label, l.x + 44, y + 10, if (selected) WHITE else MUTED)
+            context.text(font, value.shortLabel, l.x + 23, r.y + 10, if (selected) PURPLE else MUTED)
+            context.text(font, value.label, l.x + 44, r.y + 10, if (selected) WHITE else MUTED)
         }
 
         context.text(font, tab.title, l.contentX + 9, l.y + 20, WHITE)
@@ -335,19 +333,16 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         context.centeredText(font, "VB", l.x + 19, l.y + 13, 0xFFDED3FF.toInt())
         context.text(font, trim(tab.title, max(60, l.w - 150)), l.x + 40, l.y + 12, WHITE)
         drawMicBadge(context, l.right() - 82, l.y + 7, 74)
-        val navY = l.y + l.headerH
-        val tabW = max(1, (l.w - 2) / Tab.entries.size)
-
         for ((i, value) in Tab.entries.withIndex()) {
-            val x = l.x + 1 + i * tabW
+            val r = tabRect(l, i)
             val selected = tab == value
-            val hover = inside(mouseX.toDouble(), mouseY.toDouble(), x, navY, tabW, l.navH)
-            context.fill(x, navY, x + tabW, navY + l.navH, if (selected) 0xFF211D3C.toInt() else if (hover) SURFACE_2 else SURFACE)
+            val hover = r.contains(mouseX.toDouble(), mouseY.toDouble())
+            context.fill(r.x, r.y, r.x + r.w, r.y + r.h, if (selected) 0xFF211D3C.toInt() else if (hover) SURFACE_2 else SURFACE)
             if (selected) {
-                context.fill(x, navY + l.navH - 2, x + tabW, navY + l.navH, PURPLE)
+                context.fill(r.x, r.y + r.h - 2, r.x + r.w, r.y + r.h, PURPLE)
             }
 
-            context.centeredText(font, value.compactLabel, x + tabW / 2, navY + max(5, (l.navH - 8) / 2), if (selected) WHITE else MUTED)
+            context.centeredText(font, value.compactLabel, r.x + r.w / 2, r.y + max(5, (r.h - 8) / 2), if (selected) WHITE else MUTED)
         }
     }
 
@@ -1181,24 +1176,17 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
     }
 
     private fun handleTabClick(l: Layout, mouseX: Double, mouseY: Double): Boolean {
-        if (compact()) {
-            val tabW = max(1, (l.w - 2) / Tab.entries.size)
-            for ((i, value) in Tab.entries.withIndex()) {
-                if (inside(mouseX, mouseY, l.x + 1 + i * tabW, l.y + l.headerH, tabW, l.navH)) {
-                    switchTab(value)
-                    return true
-                }
-            }
-        } else {
-            for ((i, value) in Tab.entries.withIndex()) {
-                if (inside(mouseX, mouseY, l.x + 12, l.y + 76 + i * navStep(l), l.sideW - 25, 29)) {
-                    switchTab(value)
-                    return true
-                }
-            }
-        }
+        val clicked = Tab.entries.indices.firstOrNull { tabRect(l, it).contains(mouseX, mouseY) } ?: return false
+        switchTab(Tab.entries[clicked])
+        return true
+    }
 
-        return false
+    /** Tab [index]: a cell of the top bar in the compact layout, a row of the sidebar otherwise. */
+    private fun tabRect(l: Layout, index: Int): Rect = if (compact()) {
+        val tabW = max(1, (l.w - 2) / Tab.entries.size)
+        Rect(l.x + 1 + index * tabW, l.y + l.headerH, tabW, l.navH)
+    } else {
+        Rect(l.x + 12, l.y + 76 + index * navStep(l), l.sideW - 25, 29)
     }
 
     private fun switchTab(value: Tab) {

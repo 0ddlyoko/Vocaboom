@@ -21,6 +21,11 @@ internal object Palette {
 internal fun inside(mx: Double, my: Double, x: Int, y: Int, w: Int, h: Int): Boolean =
     mx >= x && mx < x + w && my >= y && my < y + h
 
+/** A screen area, computed once and used both to draw it and to hit-test clicks on it. */
+internal data class Rect(val x: Int, val y: Int, val w: Int, val h: Int) {
+    fun contains(mx: Double, my: Double): Boolean = inside(mx, my, x, y, w, h)
+}
+
 /** A filled box with a one-pixel [border]. */
 internal fun panel(context: GuiGraphicsExtractor, x: Int, y: Int, w: Int, h: Int, fill: Int, border: Int) {
     if (w > 1 && h > 1) {
