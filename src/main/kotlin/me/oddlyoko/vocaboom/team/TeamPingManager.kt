@@ -8,6 +8,7 @@ import me.oddlyoko.vocaboom.Vocaboom
 import me.oddlyoko.vocaboom.network.TeamPingPayload
 import me.oddlyoko.vocaboom.team.base.TeamClaimManager
 import me.oddlyoko.vocaboom.util.keepBrokenCopy
+import me.oddlyoko.vocaboom.util.stringOr
 import me.oddlyoko.vocaboom.util.writeStringAtomically
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking
@@ -163,8 +164,8 @@ object TeamPingManager {
             for ((teamName, element) in root.entrySet()) {
                 val value = element.asJsonObject
                 RALLIES[teamName] = RallyPoint(
-                    string(value, "sender"),
-                    string(value, "dimension"),
+                    value.stringOr("sender"),
+                    value.stringOr("dimension"),
                     value.get("x").asInt,
                     value.get("y").asInt,
                     value.get("z").asInt,
@@ -211,8 +212,6 @@ object TeamPingManager {
         "INTRUSION" -> "INTRUSION"
         else -> "ICI"
     }
-
-    private fun string(json: JsonObject, name: String): String = if (json.has(name)) json.get(name).asString else ""
 
     private data class RallyPoint(val sender: String, val dimension: String, val x: Int, val y: Int, val z: Int)
 }

@@ -6,6 +6,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import me.oddlyoko.vocaboom.Vocaboom
 import me.oddlyoko.vocaboom.network.ManagerSettingsPayload
+import me.oddlyoko.vocaboom.util.stringOr
 import net.minecraft.core.Registry
 import net.minecraft.core.registries.BuiltInRegistries
 import java.time.LocalTime
@@ -180,12 +181,12 @@ internal object ManagerClientState {
                 if (rootObject.has("online_players")) {
                     rootObject.getAsJsonArray("online_players").forEach { online.add(it.asString) }
                 }
-                parsedViewer = string(rootObject, "viewer_name")
-                parsedTeam = string(rootObject, "viewer_team")
-                parsedRole = string(rootObject, "viewer_role")
+                parsedViewer = rootObject.stringOr("viewer_name")
+                parsedTeam = rootObject.stringOr("viewer_team")
+                parsedRole = rootObject.stringOr("viewer_role")
                 if (rootObject.has("invite") && rootObject.get("invite").isJsonObject) {
                     val value = rootObject.getAsJsonObject("invite")
-                    parsedInvite = InviteEntry(string(value, "team"), string(value, "from"))
+                    parsedInvite = InviteEntry(value.stringOr("team"), value.stringOr("from"))
                 }
                 teamsArray
             } else {
@@ -201,8 +202,8 @@ internal object ManagerClientState {
                         val member = onlineElement.asJsonObject
                         onlineMembers.add(
                             OnlineMember(
-                                string(member, "name"),
-                                string(member, "dimension"),
+                                member.stringOr("name"),
+                                member.stringOr("dimension"),
                                 member.get("x").asDouble,
                                 member.get("y").asDouble,
                                 member.get("z").asDouble,
@@ -215,7 +216,7 @@ internal object ManagerClientState {
                     val value = obj.getAsJsonObject("base")
                     val radius = value.get("radius").asInt
                     BaseEntry(
-                        string(value, "dimension"),
+                        value.stringOr("dimension"),
                         value.get("x").asInt,
                         value.get("y").asInt,
                         value.get("z").asInt,
@@ -227,11 +228,11 @@ internal object ManagerClientState {
                 }
                 parsed.add(
                     TeamEntry(
-                        string(obj, "name"),
+                        obj.stringOr("name"),
                         members,
-                        string(obj, "leader"),
+                        obj.stringOr("leader"),
                         officers,
-                        if (obj.has("voice_mode")) string(obj, "voice_mode") else "OPEN",
+                        if (obj.has("voice_mode")) obj.stringOr("voice_mode") else "OPEN",
                         onlineMembers.toList(),
                         base,
                     ),
@@ -248,9 +249,6 @@ internal object ManagerClientState {
         viewerRole = if (parsedRole.isBlank()) "SANS_EQUIPE" else parsedRole
         invite = parsedInvite
     }
-
-    private fun string(obj: JsonObject, key: String): String =
-        if (obj.has(key) && !obj.get(key).isJsonNull) obj.get(key).asString else ""
 
     private fun strings(obj: JsonObject, key: String): List<String> =
         if (obj.has(key) && obj.get(key).isJsonArray) obj.getAsJsonArray(key).map { it.asString } else listOf()
@@ -296,9 +294,9 @@ internal object ManagerClientState {
             val expiresAt = if (persistent) Long.MAX_VALUE else System.currentTimeMillis() + max(5, duration).toLong() * 1000L
             PINGS.add(
                 PingEntry(
-                    string(obj, "type"),
-                    string(obj, "sender"),
-                    string(obj, "dimension"),
+                    obj.stringOr("type"),
+                    obj.stringOr("sender"),
+                    obj.stringOr("dimension"),
                     obj.get("x").asInt,
                     obj.get("y").asInt,
                     obj.get("z").asInt,

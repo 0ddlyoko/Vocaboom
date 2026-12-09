@@ -4,6 +4,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import me.oddlyoko.vocaboom.Vocaboom
 import me.oddlyoko.vocaboom.client.audio.MicrophonePreferences
+import me.oddlyoko.vocaboom.util.stringOr
 import net.fabricmc.loader.api.FabricLoader
 import java.io.BufferedInputStream
 import java.io.IOException
@@ -377,9 +378,8 @@ internal object LanguagePackManager {
             val uri = URI.create(obj.get("download_url").asString)
             if ("https".equals(uri.scheme, ignoreCase = true)) {
                 val small = variant == "small"
-                val variantName = string(obj, "name", if (small) "Small" else "Normal")
-                val description = string(
-                    obj,
+                val variantName = obj.stringOr("name", if (small) "Small" else "Normal")
+                val description = obj.stringOr(
                     "description",
                     if (small) {
                         "Reconnaissance légère et approximative, idéale pour les petits PC."
@@ -387,8 +387,7 @@ internal object LanguagePackManager {
                         "Reconnaissance plus précise, modèle lourd destiné aux PC puissants."
                     },
                 )
-                val hardware = string(
-                    obj,
+                val hardware = obj.stringOr(
                     "hardware",
                     if (small) "≈300 Mo de RAM · petits PC et Raspberry Pi" else "Jusqu’à 16 Go de RAM · i7 ou Ryzen récent recommandé",
                 )
@@ -452,12 +451,6 @@ internal object LanguagePackManager {
     private fun safeMessage(exception: Exception): String {
         val message = exception.message
         return if (!message.isNullOrBlank()) message else exception.javaClass.simpleName
-    }
-
-    private fun string(obj: JsonObject, key: String, fallback: String): String = try {
-        if (obj.has(key)) obj.get(key).asString else fallback
-    } catch (ignored: Exception) {
-        fallback
     }
 
     private fun normalizeVariant(variant: String?): String {

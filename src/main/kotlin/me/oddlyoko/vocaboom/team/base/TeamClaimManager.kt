@@ -1,10 +1,8 @@
 package me.oddlyoko.vocaboom.team.base
 
-import net.minecraft.server.permissions.Permissions
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonArray
-import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import me.oddlyoko.vocaboom.Vocaboom
@@ -12,6 +10,7 @@ import me.oddlyoko.vocaboom.content.ClaimStandardBlock
 import me.oddlyoko.vocaboom.content.ModContent
 import me.oddlyoko.vocaboom.team.TeamPingManager
 import me.oddlyoko.vocaboom.util.keepBrokenCopy
+import me.oddlyoko.vocaboom.util.stringOr
 import me.oddlyoko.vocaboom.util.writeStringAtomically
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents
@@ -25,6 +24,7 @@ import net.minecraft.network.chat.Component
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.server.permissions.Permissions
 import net.minecraft.util.Prediction
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
@@ -547,8 +547,8 @@ object TeamClaimManager {
             val teams = if (root.has("teams")) root.getAsJsonObject("teams") else JsonObject()
             for ((teamName, element) in teams.entrySet()) {
                 val teamJson = element.asJsonObject
-                val leaderUuid = string(teamJson, "leader_uuid")
-                val leaderName = string(teamJson, "leader_name")
+                val leaderUuid = teamJson.stringOr("leader_uuid")
+                val leaderName = teamJson.stringOr("leader_name")
                 val officers = LinkedHashSet<String>()
                 if (teamJson.has("officers") && teamJson.get("officers").isJsonArray) {
                     teamJson.getAsJsonArray("officers").forEach { officers.add(it.asString) }
@@ -591,11 +591,6 @@ object TeamClaimManager {
         } catch (exception: IOException) {
             Vocaboom.LOGGER.error("Impossible d'enregistrer les claims d'équipe", exception)
         }
-    }
-
-    private fun string(json: JsonObject, key: String): String {
-        val value: JsonElement? = json.get(key)
-        return if (value != null && !value.isJsonNull) value.asString else ""
     }
 
     private data class TeamData(
