@@ -5,7 +5,6 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import me.oddlyoko.vocaboom.Vocaboom
-import me.oddlyoko.vocaboom.client.audio.MicrophonePreferences
 import me.oddlyoko.vocaboom.network.ManagerSettingsPayload
 import net.minecraft.core.Registry
 import net.minecraft.core.registries.BuiltInRegistries
@@ -130,9 +129,6 @@ internal object ManagerClientState {
         return GSON.toJson(array)
     }
 
-    fun dictionaryJsonWithUpsert(originalAlias: String?, alias: String, type: String, id: String): String =
-        dictionaryJsonWithUpsert(originalAlias, "all", alias, MicrophonePreferences.primaryLanguage(), type, id)
-
     fun dictionaryJsonWithUpsert(
         originalAlias: String?,
         originalLanguage: String,
@@ -150,7 +146,7 @@ internal object ManagerClientState {
         return dictionaryJson(updated)
     }
 
-    fun dictionaryJsonWithout(alias: String, language: String = "all"): String {
+    fun dictionaryJsonWithout(alias: String, language: String): String {
         val updated = ArrayList(dictionaryEntries)
         updated.removeIf { it.alias.equals(alias, ignoreCase = true) && it.language.equals(language, ignoreCase = true) }
         return dictionaryJson(updated)

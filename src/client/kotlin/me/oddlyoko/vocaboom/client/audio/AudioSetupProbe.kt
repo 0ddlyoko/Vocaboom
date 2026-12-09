@@ -34,11 +34,6 @@ internal class AudioSetupProbe : AutoCloseable {
         worker.start()
     }
 
-    @Synchronized
-    fun restart() {
-        start()
-    }
-
     fun level(): Float = level
 
     fun status(): String = status

@@ -269,7 +269,7 @@ internal class LanguageSetupScreen(
         if (inside(mouseX, mouseY, bx, selectorY, bw, 20)) {
             val selected = cycle(AudioDeviceManager.inputDevices(), MicrophonePreferences.inputDevice(), if (mouseX < bx + bw / 2.0) -1 else 1)
             MicrophonePreferences.setInputDevice(selected)
-            probe.restart()
+            probe.start()
             notice("Entrée · $selected")
             return true
         }
