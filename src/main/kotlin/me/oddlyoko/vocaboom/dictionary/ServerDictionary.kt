@@ -110,8 +110,12 @@ object ServerDictionary {
 
     private fun save() {
         val path = file ?: return
-        Files.createDirectories(path.parent)
-        path.writeStringAtomically("${json()}${System.lineSeparator()}")
+        try {
+            Files.createDirectories(path.parent)
+            path.writeStringAtomically("${json()}${System.lineSeparator()}")
+        } catch (exception: Exception) {
+            Vocaboom.LOGGER.error("Impossible d'enregistrer {}", path, exception)
+        }
     }
 
     /** Java's `String.trim()`: strips chars <= U+0020, unlike Kotlin's Unicode-whitespace `trim()`. */
