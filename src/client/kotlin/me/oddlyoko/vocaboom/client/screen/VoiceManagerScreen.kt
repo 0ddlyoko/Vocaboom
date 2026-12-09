@@ -1,5 +1,6 @@
 package me.oddlyoko.vocaboom.client.screen
 
+import com.mojang.blaze3d.platform.InputConstants
 import me.oddlyoko.vocaboom.Vocaboom
 import me.oddlyoko.vocaboom.client.ManagerClientState
 import me.oddlyoko.vocaboom.client.VocaboomClient
@@ -22,6 +23,7 @@ import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.core.registries.Registries
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.util.FormattedCharSequence
 import net.minecraft.world.item.Items
 import net.minecraft.world.item.alchemy.Potion
 import java.util.Locale
@@ -72,6 +74,8 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
     private var familyOriginalName: String? = null
     private var familyEditName = ""
     private var familyMembers = ArrayList<String>()
+    private var showResetConfirm = false
+    private var languageSummary = ""
 
     override fun isPauseScreen(): Boolean = false
 
@@ -95,7 +99,8 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             }
 
             Tab.DICTIONARY -> {
-                val searchW = min(360, l.contentW - (if (ManagerClientState.canManage()) 112 else 12))
+                languageSummary = languageSummary()
+                val searchW = min(360, if (ManagerClientState.canManage()) l.contentW - 22 - 2 * headerButtonW(l) else l.contentW - 12)
                 searchField = addRenderableWidget(
                     EditBox(font, l.contentX + 6, l.contentY + 5, searchW, if (compact()) 18 else 22, Component.literal("Rechercher")).apply {
                         setHint(Component.literal("Rechercher un bloc, objet, ID…"))
@@ -170,7 +175,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
     private fun initFamilies(l: Layout) {
         builtInFamilies = ManagerClientState.builtInFamilies()
         if (!showFamilyEditor) {
-            val searchW = min(360, l.contentW - 112)
+            val searchW = min(360, if (ManagerClientState.canManage()) l.contentW - 22 - 2 * headerButtonW(l) else l.contentW - 112)
             familySearchField = addRenderableWidget(
                 EditBox(font, l.contentX + 6, l.contentY + 5, searchW, if (compact()) 18 else 22, Component.literal("Rechercher")).apply {
                     setHint(Component.literal("Rechercher une famille, un bloc, un tag…"))
@@ -236,6 +241,9 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         }
 
         renderInteractiveFields(context, mouseX, mouseY, delta)
+        if (showResetConfirm) {
+            drawResetConfirm(context, l, mouseX, mouseY)
+        }
     }
 
     override fun renderBlurredBackground(delta: Float) {}
@@ -648,7 +656,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         val x = l.contentX + 6
         val topY = l.contentY + 5
         val topH = if (compact()) 18 else 22
-        val y = l.contentY + (if (compact()) 28 else 34)
+        val y = dictionaryListY(l)
         val w = l.contentW - 12
         val addW = min(108, max(82, w / 5))
         val addX = x + w - addW
@@ -656,6 +664,10 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         val addHover = inside(mouseX.toDouble(), mouseY.toDouble(), addX, topY, addW, topH)
         panel(context, addX, topY, addW, topH, if (addHover && canManage) SURFACE_2 else SURFACE, if (canManage) (if (addHover) GREEN else BORDER) else 0xFF303746.toInt())
         context.drawCenteredString(font, if (canManage) "+ AJOUTER" else "LECTURE SEULE", addX + addW / 2, topY + max(5, (topH - 8) / 2), if (canManage) GREEN else MUTED)
+        if (canManage) {
+            drawResetButton(context, l, mouseX, mouseY)
+        }
+        context.drawString(font, trim(languageSummary, w), x, y - (if (compact()) 11 else 13), MUTED)
         val bottom = l.contentY + l.contentH - 5
         val rowH = if (compact()) 22 else 31
         val filtered = filteredDictionary()
@@ -676,7 +688,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             }
             context.fill(x + 7, ry + rowH / 2 - 2, x + 12, ry + rowH / 2 + 3, marker)
             context.drawString(font, trim(entry[0], if (compact()) w / 2 - 20 else 210), x + 18, ry + max(5, (rowH - 10) / 2), WHITE)
-            context.drawString(font, trim(entry[1], if (compact()) w / 2 - 10 else w - 245), x + (if (compact()) w / 2 else 235), ry + max(5, (rowH - 10) / 2), MUTED)
+            context.drawString(font, trim(rowDescription(entry), if (compact()) w / 2 - 10 else w - 245), x + (if (compact()) w / 2 else 235), ry + max(5, (rowH - 10) / 2), MUTED)
             if (canManage && !compact() && (custom || hover)) {
                 context.drawString(font, "ÉDITER", x + w - 48, ry + max(5, (rowH - 10) / 2), if (custom) GREEN else MUTED)
             }
@@ -795,6 +807,27 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         context.drawCenteredString(font, text, x + w / 2, y + 7, if (hover) accent else WHITE)
     }
 
+    private fun drawResetButton(context: GuiGraphics, l: Layout, mouseX: Int, mouseY: Int) {
+        val x = resetButtonX(l)
+        val y = l.contentY + 5
+        val w = headerButtonW(l)
+        val h = if (compact()) 18 else 22
+        val hover = inside(mouseX.toDouble(), mouseY.toDouble(), x, y, w, h)
+        panel(context, x, y, w, h, if (hover) SURFACE_2 else SURFACE, if (hover) RED else BORDER)
+        context.drawCenteredString(font, trim("RÉINITIALISER", w - 4), x + w / 2, y + max(5, (h - 8) / 2), RED)
+    }
+
+    private fun drawResetConfirm(context: GuiGraphics, l: Layout, mouseX: Int, mouseY: Int) {
+        val dialog = resetDialog(l)
+        context.fill(l.contentX, l.contentY, l.contentX + l.contentW, l.contentY + l.contentH, 0x99070A12.toInt())
+        panel(context, dialog.x, dialog.y, dialog.w, dialog.h, 0xFF111827.toInt(), RED)
+        context.drawString(font, "Tout réinitialiser ?", dialog.x + 12, dialog.y + 10, RED)
+        for ((i, line) in dialog.lines.withIndex()) {
+            context.drawString(font, line, dialog.x + 12, dialog.y + 26 + i * 10, WHITE)
+        }
+        drawEditorButtons(context, dialog.x + 12, dialog.buttonY, dialog.w - 24, resetButtons(), mouseX, mouseY)
+    }
+
     private fun drawFamilies(context: GuiGraphics, l: Layout, mouseX: Int, mouseY: Int) {
         if (showFamilyEditor) {
             drawFamilyEditor(context, l, mouseX, mouseY)
@@ -810,6 +843,9 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         val addHover = canManage && inside(mouseX.toDouble(), mouseY.toDouble(), x + w - addW, topY, addW, topH)
         panel(context, x + w - addW, topY, addW, topH, if (addHover) SURFACE_2 else SURFACE, if (canManage) (if (addHover) GREEN else BORDER) else 0xFF303746.toInt())
         context.drawCenteredString(font, if (canManage) "+ NOUVELLE" else "LECTURE SEULE", x + w - addW / 2, topY + max(5, (topH - 8) / 2), if (canManage) GREEN else MUTED)
+        if (canManage) {
+            drawResetButton(context, l, mouseX, mouseY)
+        }
         val rows = filteredFamilyRows()
         val y = familyListY(l)
         val rowH = familyRowH()
@@ -1066,6 +1102,13 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
     }
 
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+        if (showResetConfirm) {
+            val dialog = resetDialog(layout())
+            if (button == 0) {
+                clickEditorButton(mouseX, mouseY, dialog.x + 12, dialog.buttonY, dialog.w - 24, resetButtons())
+            }
+            return true
+        }
         if (button == 0) {
             val l = layout()
             if (handleTabClick(l, mouseX, mouseY)) {
@@ -1280,11 +1323,14 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             openDictionaryEditor("", "", "block", "minecraft:stone", MicrophonePreferences.primaryLanguage(), false)
             return true
         }
+        if (clickResetButton(l, mouseX, mouseY)) {
+            return true
+        }
         if (!ManagerClientState.canManage()) {
             return false
         }
 
-        val y = l.contentY + (if (compact()) 28 else 34)
+        val y = dictionaryListY(l)
         val bottom = l.contentY + l.contentH - 5
         val rowH = if (compact()) 22 else 31
         val visible = max(1, (bottom - y) / rowH)
@@ -1408,6 +1454,9 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             if (canManage) openFamilyEditor(null) else notice("Seul un opérateur peut modifier les familles")
             return true
         }
+        if (clickResetButton(l, mouseX, mouseY)) {
+            return true
+        }
 
         val rows = filteredFamilyRows()
         val y = familyListY(l)
@@ -1509,6 +1558,28 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         closeFamilyEditor()
     }
 
+    private fun clickResetButton(l: Layout, mouseX: Double, mouseY: Double): Boolean {
+        if (!ManagerClientState.canManage() || !inside(mouseX, mouseY, resetButtonX(l), l.contentY + 5, headerButtonW(l), if (compact()) 18 else 22)) {
+            return false
+        }
+        showResetConfirm = true
+        setFocused(null)
+        return true
+    }
+
+    private fun resetButtons(): List<EditorButton> = listOf(
+        EditorButton("CONFIRMER", RED) { resetServerWordsAndFamilies() },
+        EditorButton("ANNULER", MUTED) { showResetConfirm = false },
+    )
+
+    /** Empties the server dictionary and families; the mod's own words and families stay. */
+    private fun resetServerWordsAndFamilies() {
+        showResetConfirm = false
+        showDictionaryEditor = false
+        sendDictionaryJson("[]", "Réinitialisation envoyée au serveur")
+        sendFamiliesJson("[]", "Réinitialisation envoyée au serveur")
+    }
+
     private fun handleTeamChatClick(l: Layout, mouseX: Double, mouseY: Double): Boolean {
         val x = l.contentX + 6
         val y = l.contentY + 5
@@ -1554,6 +1625,12 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
     }
 
     override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
+        if (showResetConfirm) {
+            if (keyCode == InputConstants.KEY_ESCAPE) {
+                showResetConfirm = false
+            }
+            return true
+        }
         if (tab == Tab.TEAM_CHAT && teamChatField?.isFocused == true && (keyCode == 257 || keyCode == 335)) {
             sendTeamChat()
             return true
@@ -1684,6 +1761,9 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
     }
 
     override fun mouseScrolled(mouseX: Double, mouseY: Double, horizontalAmount: Double, verticalAmount: Double): Boolean {
+        if (showResetConfirm) {
+            return true
+        }
         if (tab == Tab.DICTIONARY) {
             if (showDictionaryEditor) {
                 val picker = dictionaryEditorLayout(layout()).picker()
@@ -1692,7 +1772,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             }
 
             val l = layout()
-            val y = l.contentY + (if (compact()) 28 else 34)
+            val y = dictionaryListY(l)
             val rowH = if (compact()) 22 else 31
             val visible = max(1, (l.contentY + l.contentH - 5 - y) / rowH)
             val maxScroll = max(0, filteredDictionary().size - visible)
@@ -1761,7 +1841,20 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             return rows
         }
 
-        return rows.filter { entry -> "${entry[0]} ${entry[1]}".lowercase(Locale.FRENCH).contains(query) }
+        return rows.filter { entry -> "${entry[0]} ${rowDescription(entry)}".lowercase(Locale.FRENCH).contains(query) }
+    }
+
+    /** Rows built from the game's own names (`Bloc · id`, `LANG · Potion · id`) get a `jeu` source like the other rows. */
+    private fun rowDescription(entry: Array<String>): String =
+        if (entry.size < 4 && entry[1].split(" · ").size < 4) "jeu · ${entry[1]}" else entry[1]
+
+    private fun languageSummary(): String {
+        val packs = LanguagePackManager.activePacks()
+        if (packs.isEmpty()) {
+            return "Aucune langue active — Audio › Langues"
+        }
+        val names = packs.mapIndexed { i, pack -> "${pack.id.uppercase(Locale.ROOT)} (${if (i == 0) "principale" else "secondaire"})" }
+        return "Langues actives : ${names.joinToString(" · ")} — changer : Audio › Langues"
     }
 
     private fun dictionaryRows(): List<Array<String>> {
@@ -1771,7 +1864,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         for (entry in ManagerClientState.dictionaryEntries()) {
             if (entry.language == "all" || entry.language in activeLanguages) {
                 val language = entry.language.uppercase(Locale.ROOT)
-                val description = if (entry.type == "none") "Masqué [$language]" else "Personnalisé [$language] · ${entry.type}:${entry.id}"
+                val description = if (entry.type == "none") "$language · serveur · Masqué" else "$language · serveur · ${entry.type} · ${entry.id}"
                 rows.add(arrayOf(entry.alias, description, entry.type, entry.alias, entry.id, entry.language))
             }
         }
@@ -1879,6 +1972,20 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
     }
 
     private fun familyListY(l: Layout): Int = l.contentY + (if (compact()) 28 else 34)
+
+    /** The Dico list starts one text line lower than the others, under the active-languages line. */
+    private fun dictionaryListY(l: Layout): Int = l.contentY + (if (compact()) 39 else 47)
+
+    private fun headerButtonW(l: Layout): Int = min(108, max(82, (l.contentW - 12) / 5))
+
+    private fun resetButtonX(l: Layout): Int = l.contentX + l.contentW - 11 - 2 * headerButtonW(l)
+
+    private fun resetDialog(l: Layout): ResetDialog {
+        val w = min(360, max(200, l.contentW - 24))
+        val lines = font.split(Component.literal(RESET_TEXT), w - 24)
+        val h = 62 + lines.size * 10
+        return ResetDialog(l.contentX + (l.contentW - w) / 2, l.contentY + max(4, (l.contentH - h) / 2), w, h, lines)
+    }
 
     private fun familyRowH(): Int = if (compact()) 22 else 31
 
@@ -2029,6 +2136,10 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
 
     private class EditorButton(val text: String, val accent: Int, val action: () -> Unit)
 
+    private class ResetDialog(val x: Int, val y: Int, val w: Int, val h: Int, val lines: List<FormattedCharSequence>) {
+        val buttonY: Int get() = y + h - 30
+    }
+
     private enum class FamilyStatus(val label: String, val color: Int) {
         BUILT_IN("Intégrée", CYAN),
         SERVER("Serveur", GREEN),
@@ -2084,6 +2195,8 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         private const val OPTION_ROW_H = 13
         private const val MAX_FAMILY_MEMBERS = 256
         private const val NONE_TARGET = "${Vocaboom.MOD_ID}:none"
+        private const val RESET_TEXT = "Supprime tous les mots ajoutés, modifiés ou masqués sur le serveur et toutes les familles créées ou modifiées. " +
+            "Les mots et familles du mod restent."
         private val FAMILY_NAME = Regex("[a-z0-9_]{1,32}")
 
         private fun clampScroll(scroll: Int, size: Int, visible: Int): Int = max(0, min(scroll, size - visible))
