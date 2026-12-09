@@ -449,11 +449,19 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             context.text(font, trim(details, cardW - 24), cx + 16, cy + (if (compact()) 17 else 25), MUTED)
         }
 
-        val buttonY = y + h - 31
+        val (editor, reset) = hudButtons(l)
+        audioButton(context, editor.x, editor.y, editor.w, editor.h, "OUVRIR L'ÉDITEUR HUD", mouseX, mouseY, CYAN)
+        audioButton(context, reset.x, reset.y, reset.w, reset.h, "TOUT RÉINITIALISER", mouseX, mouseY, PURPLE)
+    }
+
+    /** The HUD tab's two bottom buttons: open the editor, reset everything. */
+    private fun hudButtons(l: Layout): Pair<Rect, Rect> {
+        val w = l.contentW - 12
+        val x = l.contentX + 6
+        val buttonY = l.contentY + 5 + l.contentH - 10 - 31
         val resetW = min(132, max(88, w / 4))
         val editorW = w - resetW - 25
-        audioButton(context, x + 10, buttonY, editorW, 22, "OUVRIR L'ÉDITEUR HUD", mouseX, mouseY, CYAN)
-        audioButton(context, x + 15 + editorW, buttonY, resetW, 22, "TOUT RÉINITIALISER", mouseX, mouseY, PURPLE)
+        return Rect(x + 10, buttonY, editorW, 22) to Rect(x + 15 + editorW, buttonY, resetW, 22)
     }
 
     private fun drawAudioLab(context: GuiGraphicsExtractor, l: Layout, mouseX: Int, mouseY: Int) {
@@ -1156,18 +1164,12 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
     }
 
     private fun handleHudClick(l: Layout, mouseX: Double, mouseY: Double): Boolean {
-        val x = l.contentX + 6
-        val y = l.contentY + 5
-        val w = l.contentW - 12
-        val h = l.contentH - 10
-        val buttonY = y + h - 31
-        val resetW = min(132, max(88, w / 4))
-        val editorW = w - resetW - 25
-        if (inside(mouseX, mouseY, x + 10, buttonY, editorW, 22)) {
+        val (editor, reset) = hudButtons(l)
+        if (editor.contains(mouseX, mouseY)) {
             minecraft.gui.setScreen(HudEditorScreen(this))
             return true
         }
-        if (inside(mouseX, mouseY, x + 15 + editorW, buttonY, resetW, 22)) {
+        if (reset.contains(mouseX, mouseY)) {
             HudPreferences.resetAll()
             notice("HUD réinitialisé")
             return true
