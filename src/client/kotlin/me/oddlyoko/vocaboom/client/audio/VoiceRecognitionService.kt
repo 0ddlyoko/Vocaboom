@@ -242,12 +242,13 @@ internal class VoiceRecognitionService(
     }
 
     private fun handleResult(language: String, text: String?, partial: Boolean) {
+        // A final result ends the utterance, even a blank one: its counts must not hold back the next utterance.
+        val sent = if (partial) sentInUtterance.getOrPut(language) { HashMap() } else sentInUtterance.remove(language) ?: HashMap()
         if (text == null || text.isBlank()) {
             return
         }
         lastTranscript = "${language.uppercase()} · ${if (partial) "$text …" else text}"
         // A partial result repeats the whole utterance so far: send a target only when it is spoken once more.
-        val sent = sentInUtterance.getOrPut(language) { HashMap() }
         for (match in matcher.matchAll(language, text)) {
             val id = match.id.toString()
             val target = "${match.type}:$id"
@@ -261,9 +262,6 @@ internal class VoiceRecognitionService(
                     }
                 }
             }
-        }
-        if (!partial) {
-            sentInUtterance.remove(language)
         }
     }
 
