@@ -31,9 +31,14 @@ Les noms officiels du jeu (dans la langue du pack) sont reconnus automatiquement
   tag de blocs `data/vocaboom/tags/block/<nom>.json` (et, en option, le tag d'objets `data/vocaboom/tags/item/<nom>.json`).
   Pour en ajouter une : créer le tag, puis une entrée `"type": "family", "target": "vocaboom:<nom>"` dans le dictionnaire.
   Un datapack sur le serveur peut aussi modifier ces tags sans recompiler.
-- **Ajouts propres à un serveur** : onglet DICO du menu VOCABOOM (opérateur), synchronisé vers tous les joueurs.
+- **En jeu** (opérateurs, menu VOCABOOM) : l'onglet **Dico** ajoute, modifie ou masque n'importe quel mot (cible choisie
+  dans une liste : bloc, objet, entité, potion ou famille) ; l'onglet **Familles** crée, modifie, désactive ou supprime
+  une famille. Tout est stocké sur le serveur (`config/vocaboom/custom-dictionary.json`, `config/vocaboom/families.json`)
+  et synchronisé vers tous les joueurs. Une famille du serveur remplace la famille du mod du même nom.
 
-Ordre de priorité (le dernier gagne) : noms du jeu → dictionnaire du mod → dictionnaire du pack de langue → DICO serveur.
+Ordre de priorité (le dernier gagne) : noms du jeu → dictionnaire du mod → dictionnaire du pack de langue → Dico serveur.
+
+Chaque mot reconnu dans une phrase agit : « pomme de terre » déclenche aussi « pomme » et « terre ».
 
 ## Tests
 
