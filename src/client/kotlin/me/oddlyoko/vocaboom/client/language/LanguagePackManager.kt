@@ -93,6 +93,16 @@ internal object LanguagePackManager {
     fun isInstalled(id: String, variant: String?): Boolean =
         isInstalled(id) && installedVariant(id) == normalizeVariant(variant)
 
+    /** Version written in the installed pack's `pack.json`, or null when unreadable. */
+    fun installedVersion(id: String): String? = try {
+        JsonParser.parseString(Files.readString(root.resolve(id).resolve("pack.json"), StandardCharsets.UTF_8)).asJsonObject.get("version")?.asString
+    } catch (ignored: Exception) {
+        null
+    }
+
+    /** True when this variant is installed but the catalog now offers another version of it. */
+    fun hasUpdate(pack: CatalogPack): Boolean = isInstalled(pack.id, pack.variant) && installedVersion(pack.id) != pack.version
+
     fun installedVariant(id: String): String {
         initialize()
         val descriptor = root.resolve(id).resolve("pack.json")

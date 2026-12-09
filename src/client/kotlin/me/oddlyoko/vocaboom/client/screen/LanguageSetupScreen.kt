@@ -170,6 +170,7 @@ internal class LanguageSetupScreen(
     ) {
         val installed = LanguagePackManager.isInstalled(pack.id, pack.variant)
         val anotherVariant = LanguagePackManager.isInstalled(pack.id) && !installed
+        val outdated = LanguagePackManager.hasUpdate(pack)
         val primary = pack.id == MicrophonePreferences.primaryLanguage() && installed
         val secondary = pack.id == MicrophonePreferences.secondaryLanguage() && installed
         val state = LanguagePackManager.state(pack.id, pack.variant)
@@ -184,12 +185,13 @@ internal class LanguageSetupScreen(
             "${Math.round(pack.archiveSize.toDouble() / 1048576.0)} Mo"
         }
         val badge = when {
+            outdated -> "MISE À JOUR ${pack.version}"
             installed -> "INSTALLÉ"
             anotherVariant -> "REMPLACE ${LanguagePackManager.installedVariant(pack.id).uppercase()}"
             else -> size
         }
         val badgeText = trim(badge, w / 3)
-        context.drawString(font, badgeText, x + w - font.width(badgeText) - 8, y + 7, if (installed) GREEN else MUTED)
+        context.drawString(font, badgeText, x + w - font.width(badgeText) - 8, y + 7, if (outdated) accent else if (installed) GREEN else MUTED)
         context.drawString(font, trim(pack.description, w - 18), x + 9, y + 20, WHITE)
         context.drawString(font, trim("${pack.hardware} · téléchargement $size", w - 18), x + 9, y + 33, MUTED)
         if (state.busy) {
@@ -200,11 +202,11 @@ internal class LanguageSetupScreen(
             return
         }
         val by = y + h - 21
-        if (!installed) {
-            val action = if (anotherVariant) {
-                "REMPLACER PAR ${pack.variantName.uppercase()}"
-            } else {
-                "TÉLÉCHARGER ${pack.variantName.uppercase()}"
+        if (!installed || outdated) {
+            val action = when {
+                outdated -> "METTRE À JOUR VERS ${pack.version}"
+                anotherVariant -> "REMPLACER PAR ${pack.variantName.uppercase()}"
+                else -> "TÉLÉCHARGER ${pack.variantName.uppercase()}"
             }
             button(context, x + 9, by, w - 18, 16, action, mouseX, mouseY, accent, true)
         } else {
@@ -332,7 +334,7 @@ internal class LanguageSetupScreen(
         }
         val installed = LanguagePackManager.isInstalled(pack.id, pack.variant)
         val buttonY = y + 51
-        if (!installed) {
+        if (!installed || LanguagePackManager.hasUpdate(pack)) {
             if (inside(mouseX, mouseY, x + 9, buttonY, w - 18, 16)) {
                 notice("Téléchargement de ${pack.nativeName} · ${pack.variantName}")
                 LanguagePackManager.install(pack.id, pack.variant) {
