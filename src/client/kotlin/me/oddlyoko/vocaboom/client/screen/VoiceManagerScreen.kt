@@ -1035,11 +1035,10 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         context.text(font, "‹", t.playerX + 7, t.fieldY + 6, if (online.isEmpty()) MUTED else CYAN)
         context.centeredText(font, if (online.isEmpty()) "AUCUN JOUEUR CONNECTÉ" else "$selected · CONNECTÉ", t.playerX + t.fieldW / 2, t.fieldY + 6, if (online.isEmpty()) MUTED else WHITE)
         context.text(font, "›", t.playerX + t.fieldW - 13, t.fieldY + 6, if (online.isEmpty()) MUTED else CYAN)
-        var teamActionY = t.buttonY
+        val teamActionY = teamActionY(t)
         if (canManage) {
             val labels = arrayOf("CRÉER + CHEF", "SUPPRIMER", "AJOUTER", "RETIRER", "NOMMER CHEF")
             drawActionRow(context, t.x, t.buttonY, t.w, labels, mouseX, mouseY)
-            teamActionY += 27
         }
 
         val teamLabels = arrayOf("INVITER", "OFFICIER", "AMÉLIORER", if (canManage) "MODE VOCAL" else "VOCAL · OP")
@@ -1049,10 +1048,10 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         }
 
         val teams = ManagerClientState.teams()
-        val listY = t.y + t.headerH + 5
+        val listY = teamListY(t)
         val bottom = l.contentY + l.contentH - 5
-        val rowH = if (compact()) 38 else 52
-        val visible = max(1, (bottom - listY) / rowH)
+        val rowH = teamRowH()
+        val visible = teamVisible(l, t)
         teamScroll = min(teamScroll, max(0, teams.size - visible))
         if (teams.isEmpty()) {
             panel(context, t.x, listY, t.w, min(64, bottom - listY), SURFACE, BORDER)
@@ -1647,16 +1646,12 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         }
 
         val op = ManagerClientState.canManage()
-        var teamActionY = t.buttonY
         if (op && handleActionRowClick(t, mouseX, mouseY, t.buttonY, arrayOf("create", "delete", "join", "leave", "leader"))) {
             return true
         }
-        if (op) {
-            teamActionY += 27
-        }
 
         val teamActions = arrayOf("invite", "officer", "upgrade", "voice_mode")
-        val actionIndex = actionRowIndex(t, mouseX, mouseY, teamActionY, teamActions.size)
+        val actionIndex = actionRowIndex(t, mouseX, mouseY, teamActionY(t), teamActions.size)
         if (actionIndex >= 0) {
             val team = selectedTeamName()
             val value = when (teamActions[actionIndex]) {
@@ -1669,12 +1664,11 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             return true
         }
 
-        val listY = t.y + t.headerH + 5
-        val rowH = if (compact()) 38 else 52
-        val visible = max(1, (l.contentY + l.contentH - 5 - listY) / rowH)
+        val listY = teamListY(t)
+        val rowH = teamRowH()
         val teams = ManagerClientState.teams()
 
-        for (i in 0 until min(visible, teams.size - teamScroll)) {
+        for (i in 0 until min(teamVisible(l, t), teams.size - teamScroll)) {
             if (inside(mouseX, mouseY, t.x, listY + i * rowH, t.w, rowH - 3)) {
                 val selectedTeam = teams[i + teamScroll]
                 teamField?.value = selectedTeam.name
@@ -1763,11 +1757,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
 
         if (tab == Tab.TEAMS) {
             val l = layout()
-            val t = teamLayout(l)
-            val listY = t.y + t.headerH + 5
-            val rowH = if (compact()) 38 else 52
-            val visible = max(1, (l.contentY + l.contentH - 5 - listY) / rowH)
-            val maxScroll = max(0, ManagerClientState.teams().size - visible)
+            val maxScroll = max(0, ManagerClientState.teams().size - teamVisible(l, teamLayout(l)))
             teamScroll = max(0, min(maxScroll, teamScroll - sign(verticalAmount).toInt()))
             return true
         }
@@ -1984,6 +1974,15 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
 
     /** Sidebar spacing: 38 px per tab, tightened so every tab stays above the footer on short windows. */
     private fun navStep(l: Layout): Int = min(38, (l.h - 106) / Tab.entries.size)
+
+    /** The member actions row sits under the operator row when the viewer can manage teams. */
+    private fun teamActionY(t: TeamLayout): Int = t.buttonY + if (ManagerClientState.canManage()) 27 else 0
+
+    private fun teamListY(t: TeamLayout): Int = t.y + t.headerH + 5
+
+    private fun teamRowH(): Int = if (compact()) 38 else 52
+
+    private fun teamVisible(l: Layout, t: TeamLayout): Int = max(1, (l.contentY + l.contentH - 5 - teamListY(t)) / teamRowH())
 
     private fun dashboardLayout(l: Layout): DashboardLayout {
         val w = l.contentW - 12
