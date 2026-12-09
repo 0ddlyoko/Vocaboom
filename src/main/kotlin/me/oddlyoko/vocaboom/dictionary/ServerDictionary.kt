@@ -10,7 +10,7 @@ import me.oddlyoko.vocaboom.util.keepBrokenCopy
 import me.oddlyoko.vocaboom.util.writeStringAtomically
 import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.core.registries.BuiltInRegistries
-import net.minecraft.resources.ResourceLocation
+import net.minecraft.resources.Identifier
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -58,7 +58,7 @@ object ServerDictionary {
                 val alias = obj.get("alias").asString.javaTrim()
                 val type = obj.get("type").asString.lowercase().javaTrim()
                 val language = if (obj.has("language")) obj.get("language").asString.lowercase().javaTrim() else "all"
-                val id = ResourceLocation.tryParse(obj.get("id").asString.javaTrim())
+                val id = Identifier.tryParse(obj.get("id").asString.javaTrim())
                 if (alias.length < 2 || alias.length > 64) {
                     return UpdateResult(false, "Chaque mot doit contenir entre 2 et 64 caractères")
                 }
@@ -84,7 +84,7 @@ object ServerDictionary {
         }
     }
 
-    private fun validTarget(type: String, id: ResourceLocation): Boolean = when (type) {
+    private fun validTarget(type: String, id: Identifier): Boolean = when (type) {
         "item" -> BuiltInRegistries.ITEM.containsKey(id)
         "block" -> BuiltInRegistries.BLOCK.containsKey(id)
         "entity" -> BuiltInRegistries.ENTITY_TYPE.containsKey(id)

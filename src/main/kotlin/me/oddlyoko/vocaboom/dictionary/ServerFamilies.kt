@@ -12,7 +12,7 @@ import me.oddlyoko.vocaboom.util.writeStringAtomically
 import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.core.registries.Registries
-import net.minecraft.resources.ResourceLocation
+import net.minecraft.resources.Identifier
 import net.minecraft.tags.TagKey
 import net.minecraft.world.item.Item
 import net.minecraft.world.level.block.Block
@@ -89,9 +89,9 @@ object ServerFamilies {
 
     private fun validMember(member: String): Boolean {
         if (member.startsWith("#")) {
-            return ResourceLocation.tryParse(member.substring(1)) != null
+            return Identifier.tryParse(member.substring(1)) != null
         }
-        val id = ResourceLocation.tryParse(member) ?: return false
+        val id = Identifier.tryParse(member) ?: return false
         return id.path != "air" && (BuiltInRegistries.BLOCK.containsKey(id) || BuiltInRegistries.ITEM.containsKey(id))
     }
 
@@ -102,13 +102,13 @@ object ServerFamilies {
         val blocks = LinkedHashSet<Block>()
         val items = LinkedHashSet<Item>()
         for (member in members) {
-            val id = ResourceLocation.tryParse(member.removePrefix("#")) ?: continue
+            val id = Identifier.tryParse(member.removePrefix("#")) ?: continue
             if (member.startsWith("#")) {
                 BuiltInRegistries.BLOCK.getTagOrEmpty(TagKey.create(Registries.BLOCK, id)).forEach { blocks.add(it.value()) }
                 BuiltInRegistries.ITEM.getTagOrEmpty(TagKey.create(Registries.ITEM, id)).forEach { items.add(it.value()) }
             } else {
-                if (BuiltInRegistries.BLOCK.containsKey(id)) blocks.add(BuiltInRegistries.BLOCK.get(id))
-                if (BuiltInRegistries.ITEM.containsKey(id)) items.add(BuiltInRegistries.ITEM.get(id))
+                if (BuiltInRegistries.BLOCK.containsKey(id)) blocks.add(BuiltInRegistries.BLOCK.getValue(id))
+                if (BuiltInRegistries.ITEM.containsKey(id)) items.add(BuiltInRegistries.ITEM.getValue(id))
             }
         }
         items.addAll(VariantFamilies.itemsForBlocks(blocks))

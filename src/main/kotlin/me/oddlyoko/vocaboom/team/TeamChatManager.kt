@@ -58,7 +58,7 @@ object TeamChatManager {
     private fun setMode(player: ServerPlayer, enabled: Boolean): Int {
         if (enabled && player.team == null) {
             PRIVATE_MODE.remove(player.uuid)
-            player.displayClientMessage(Component.literal("§c[Équipe] Vous devez appartenir à une équipe."), false)
+            player.sendSystemMessage(Component.literal("§c[Équipe] Vous devez appartenir à une équipe."))
             return 0
         }
         if (enabled) {
@@ -66,16 +66,13 @@ object TeamChatManager {
         } else {
             PRIVATE_MODE.remove(player.uuid)
         }
-        player.displayClientMessage(
-            Component.literal(
+        player.sendSystemMessage(Component.literal(
                 if (enabled) {
                     "§b[Équipe] §fChat privé activé : vos messages normaux restent dans l'équipe. §7/tc pour quitter"
                 } else {
                     "§7[Équipe] Chat privé désactivé : vos messages redeviennent publics."
                 },
-            ),
-            false,
-        )
+            ))
         return 1
     }
 
@@ -86,7 +83,7 @@ object TeamChatManager {
         val team = sender.team
         if (team == null) {
             PRIVATE_MODE.remove(sender.uuid)
-            sender.displayClientMessage(Component.literal("§c[Équipe] Vous n'appartenez à aucune équipe."), false)
+            sender.sendSystemMessage(Component.literal("§c[Équipe] Vous n'appartenez à aucune équipe."))
             return false
         }
         val clean = message?.trim { it <= ' ' } ?: ""
@@ -97,8 +94,8 @@ object TeamChatManager {
             .append(Component.literal("<${sender.gameProfile.name}> ").withStyle(ChatFormatting.WHITE))
             .append(Component.literal(clean).withStyle(ChatFormatting.GRAY))
         for (member in team.players) {
-            val target = sender.server.playerList.getPlayerByName(member) ?: continue
-            target.displayClientMessage(formatted, false)
+            val target = sender.level().server.playerList.getPlayerByName(member) ?: continue
+            target.sendSystemMessage(formatted)
             if (ServerPlayNetworking.canSend(target, TeamChatPayload.ID)) {
                 ServerPlayNetworking.send(target, TeamChatPayload(sender.gameProfile.name, clean))
             }

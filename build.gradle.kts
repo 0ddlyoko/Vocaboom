@@ -1,8 +1,8 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    id("fabric-loom") version "1.19.7"
-    kotlin("jvm") version "2.4.20"
+    id("net.fabricmc.fabric-loom") version "1.19.7"
+    kotlin("jvm") version "2.5.0"
 }
 
 val modVersion = property("mod_version") as String
@@ -34,10 +34,9 @@ loom {
 
 dependencies {
     minecraft("com.mojang:minecraft:$minecraftVersion")
-    mappings(loom.officialMojangMappings())
-    modImplementation("net.fabricmc:fabric-loader:${property("loader_version")}")
-    modImplementation("net.fabricmc.fabric-api:fabric-api:${property("fabric_version")}")
-    modImplementation("net.fabricmc:fabric-language-kotlin:$fabricKotlinVersion")
+    implementation("net.fabricmc:fabric-loader:${property("loader_version")}")
+    implementation("net.fabricmc.fabric-api:fabric-api:${property("fabric_version")}")
+    implementation("net.fabricmc:fabric-language-kotlin:$fabricKotlinVersion")
     include("net.fabricmc:fabric-language-kotlin:$fabricKotlinVersion")
 
     compileOnly("de.maxhenkel.voicechat:voicechat-api:${property("voicechat_api_version")}")
@@ -50,8 +49,8 @@ dependencies {
 }
 
 java {
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
 }
 
 kotlin {
@@ -59,8 +58,8 @@ kotlin {
         associateWith(target.compilations.getByName("client"))
     }
     compilerOptions {
-        jvmTarget = JvmTarget.JVM_21
-        freeCompilerArgs.add("-Xjdk-release=21")
+        jvmTarget = JvmTarget.JVM_25
+        freeCompilerArgs.add("-Xjdk-release=25")
     }
 }
 

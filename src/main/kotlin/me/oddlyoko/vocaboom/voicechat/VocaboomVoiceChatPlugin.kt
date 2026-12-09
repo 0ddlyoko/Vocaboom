@@ -73,7 +73,7 @@ object VocaboomVoiceChatPlugin : VoicechatPlugin {
     private fun onPlayerConnected(event: PlayerConnectedEvent) {
         val player = event.connection.player.player
         if (player is ServerPlayer) {
-            player.server?.execute { syncPlayer(player) }
+            player.level().server.execute { syncPlayer(player) }
         }
     }
 

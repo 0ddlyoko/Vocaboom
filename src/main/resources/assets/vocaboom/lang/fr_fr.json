@@ -1,7 +1,7 @@
 {
   "key.vocaboom.toggle": "Activer/couper la reconnaissance vocale",
   "key.vocaboom.manager": "Ouvrir le gestionnaire vocal",
-  "category.vocaboom": "Vocaboom",
+  "key.category.vocaboom.main": "Vocaboom",
   "block.vocaboom.banner.claim_core": "Onde du territoire",
   "block.vocaboom.banner.claim_guard": "Bouclier du territoire",
   "block.vocaboom.banner.claim_crown": "Ascension du territoire",

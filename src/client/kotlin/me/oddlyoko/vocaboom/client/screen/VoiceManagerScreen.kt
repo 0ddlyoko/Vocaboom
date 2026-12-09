@@ -15,19 +15,19 @@ import me.oddlyoko.vocaboom.network.TeamActionPayload
 import me.oddlyoko.vocaboom.network.TeamChatPayload
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.screens.Screen
+import net.minecraft.client.input.KeyEvent
+import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.core.Registry
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.core.registries.Registries
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.ResourceLocation
+import net.minecraft.resources.Identifier
 import net.minecraft.util.FormattedCharSequence
 import net.minecraft.world.item.Items
-import net.minecraft.world.item.alchemy.Potion
 import java.util.Locale
-import java.util.Optional
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sign
@@ -163,10 +163,15 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
     }
 
     private fun numberField(x: Int, y: Int, w: Int, value: String, max: Int, placeholder: String): EditBox {
-        val field = EditBox(font, x, y, w, if (compact()) 18 else 21, Component.literal(placeholder))
+        val field = object : EditBox(font, x, y, w, if (compact()) 18 else 21, Component.literal(placeholder)) {
+            override fun insertText(text: String) {
+                if (text.all { it in '0'..'9' }) {
+                    super.insertText(text)
+                }
+            }
+        }
         field.value = value
         field.setMaxLength(max)
-        field.setFilter { text -> text.isEmpty() || text.matches(Regex("\\d+")) }
         field.setHint(Component.literal(placeholder))
         addRenderableWidget(field)
         return field
@@ -208,8 +213,8 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         )
     }
 
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
-        super.render(context, mouseX, mouseY, delta)
+    override fun extractRenderState(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
+        super.extractRenderState(context, mouseX, mouseY, delta)
         val l = layout()
         context.fill(0, 0, width, height, BG)
         context.fillGradient(0, 0, width, max(1, height / 3), 0xFF12142B.toInt(), BG)
@@ -237,7 +242,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             val nx = l.right() - nw - 8
             val ny = l.bottom() - (if (compact()) 24 else 34)
             panel(context, nx, ny, nw, 20, 0xFF222D43.toInt(), PURPLE)
-            context.drawCenteredString(font, trim(notice, nw - 10), nx + nw / 2, ny + 6, WHITE)
+            context.centeredText(font, trim(notice, nw - 10), nx + nw / 2, ny + 6, WHITE)
         }
 
         renderInteractiveFields(context, mouseX, mouseY, delta)
@@ -246,51 +251,51 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         }
     }
 
-    override fun renderBlurredBackground(delta: Float) {}
+    override fun extractBlurredBackground(context: GuiGraphicsExtractor) {}
 
-    private fun renderInteractiveFields(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    private fun renderInteractiveFields(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
         when {
             tab == Tab.RULES -> {
-                radiusField?.render(context, mouseX, mouseY, delta)
-                spawnField?.render(context, mouseX, mouseY, delta)
-                chunkField?.render(context, mouseX, mouseY, delta)
+                radiusField?.extractRenderState(context, mouseX, mouseY, delta)
+                spawnField?.extractRenderState(context, mouseX, mouseY, delta)
+                chunkField?.extractRenderState(context, mouseX, mouseY, delta)
             }
 
             tab == Tab.DICTIONARY && searchField != null -> {
                 if (showDictionaryEditor) {
-                    aliasField?.render(context, mouseX, mouseY, delta)
-                    targetField?.render(context, mouseX, mouseY, delta)
+                    aliasField?.extractRenderState(context, mouseX, mouseY, delta)
+                    targetField?.extractRenderState(context, mouseX, mouseY, delta)
                 } else {
-                    searchField?.render(context, mouseX, mouseY, delta)
+                    searchField?.extractRenderState(context, mouseX, mouseY, delta)
                 }
             }
 
             tab == Tab.FAMILIES -> {
                 if (showFamilyEditor) {
-                    familyNameField?.render(context, mouseX, mouseY, delta)
-                    familyAddField?.render(context, mouseX, mouseY, delta)
+                    familyNameField?.extractRenderState(context, mouseX, mouseY, delta)
+                    familyAddField?.extractRenderState(context, mouseX, mouseY, delta)
                 } else {
-                    familySearchField?.render(context, mouseX, mouseY, delta)
+                    familySearchField?.extractRenderState(context, mouseX, mouseY, delta)
                 }
             }
 
             tab == Tab.TEAMS -> {
                 if (ManagerClientState.invite() == null) {
-                    teamField?.render(context, mouseX, mouseY, delta)
+                    teamField?.extractRenderState(context, mouseX, mouseY, delta)
                 }
             }
 
-            tab == Tab.TEAM_CHAT -> teamChatField?.render(context, mouseX, mouseY, delta)
+            tab == Tab.TEAM_CHAT -> teamChatField?.extractRenderState(context, mouseX, mouseY, delta)
         }
     }
 
-    private fun drawWideChrome(context: GuiGraphics, l: Layout, mouseX: Int, mouseY: Int) {
+    private fun drawWideChrome(context: GuiGraphicsExtractor, l: Layout, mouseX: Int, mouseY: Int) {
         context.fill(l.x + 1, l.y + 1, l.x + l.sideW, l.bottom() - 1, 0xFF0D1321.toInt())
         context.fillGradient(l.x + l.sideW, l.y + 1, l.x + l.sideW + 3, l.bottom() - 1, PURPLE, CYAN)
         panel(context, l.x + 16, l.y + 17, 38, 38, 0xFF241F42.toInt(), PURPLE)
-        context.drawCenteredString(font, "VB", l.x + 35, l.y + 31, 0xFFDED3FF.toInt())
-        context.drawString(font, "VOCA", l.x + 64, l.y + 22, WHITE)
-        context.drawString(font, "BOOM", l.x + 64, l.y + 38, PURPLE)
+        context.centeredText(font, "VB", l.x + 35, l.y + 31, 0xFFDED3FF.toInt())
+        context.text(font, "VOCA", l.x + 64, l.y + 22, WHITE)
+        context.text(font, "BOOM", l.x + 64, l.y + 38, PURPLE)
         val navY = l.y + 76
 
         for ((i, value) in Tab.entries.withIndex()) {
@@ -301,21 +306,21 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
                 panel(context, l.x + 12, y, l.sideW - 25, 29, if (selected) 0xFF211D3C.toInt() else SURFACE, if (selected) PURPLE else BORDER)
             }
 
-            context.drawString(font, value.shortLabel, l.x + 23, y + 10, if (selected) PURPLE else MUTED)
-            context.drawString(font, value.label, l.x + 44, y + 10, if (selected) WHITE else MUTED)
+            context.text(font, value.shortLabel, l.x + 23, y + 10, if (selected) PURPLE else MUTED)
+            context.text(font, value.label, l.x + 44, y + 10, if (selected) WHITE else MUTED)
         }
 
-        context.drawString(font, tab.title, l.contentX + 9, l.y + 20, WHITE)
-        context.drawString(font, tab.subtitle, l.contentX + 9, l.y + 38, MUTED)
+        context.text(font, tab.title, l.contentX + 9, l.y + 20, WHITE)
+        context.text(font, tab.subtitle, l.contentX + 9, l.y + 38, MUTED)
         drawMicBadge(context, l.right() - 98, l.y + 21, 88)
-        context.drawString(font, "Échap > VOCABOOM · V : voice chat · B : analyse", l.x + 16, l.bottom() - 24, 0xFF59657D.toInt())
+        context.text(font, "Échap > VOCABOOM · V : voice chat · B : analyse", l.x + 16, l.bottom() - 24, 0xFF59657D.toInt())
     }
 
-    private fun drawCompactChrome(context: GuiGraphics, l: Layout, mouseX: Int, mouseY: Int) {
+    private fun drawCompactChrome(context: GuiGraphicsExtractor, l: Layout, mouseX: Int, mouseY: Int) {
         context.fill(l.x + 1, l.y + 1, l.right() - 1, l.y + l.headerH, 0xFF0D1321.toInt())
         panel(context, l.x + 6, l.y + 6, 27, 24, 0xFF241F42.toInt(), PURPLE)
-        context.drawCenteredString(font, "VB", l.x + 19, l.y + 13, 0xFFDED3FF.toInt())
-        context.drawString(font, trim(tab.title, max(60, l.w - 150)), l.x + 40, l.y + 12, WHITE)
+        context.centeredText(font, "VB", l.x + 19, l.y + 13, 0xFFDED3FF.toInt())
+        context.text(font, trim(tab.title, max(60, l.w - 150)), l.x + 40, l.y + 12, WHITE)
         drawMicBadge(context, l.right() - 82, l.y + 7, 74)
         val navY = l.y + l.headerH
         val tabW = max(1, (l.w - 2) / Tab.entries.size)
@@ -329,11 +334,11 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
                 context.fill(x, navY + l.navH - 2, x + tabW, navY + l.navH, PURPLE)
             }
 
-            context.drawCenteredString(font, value.compactLabel, x + tabW / 2, navY + max(5, (l.navH - 8) / 2), if (selected) WHITE else MUTED)
+            context.centeredText(font, value.compactLabel, x + tabW / 2, navY + max(5, (l.navH - 8) / 2), if (selected) WHITE else MUTED)
         }
     }
 
-    private fun drawMicBadge(context: GuiGraphics, x: Int, y: Int, w: Int) {
+    private fun drawMicBadge(context: GuiGraphicsExtractor, x: Int, y: Int, w: Int) {
         val exempt = VocaboomClient.hasNoMicrophoneExemption()
         val ready = VocaboomClient.isVoiceRunning()
         val active = ready && VocaboomClient.hasRecentMicrophoneAudio()
@@ -351,10 +356,10 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             ready -> "MIC PRÊT"
             else -> "MIC OFF"
         }
-        context.drawString(font, text, x + 18, y + 7, color)
+        context.text(font, text, x + 18, y + 7, color)
     }
 
-    private fun drawDashboard(context: GuiGraphics, l: Layout, mouseX: Int, mouseY: Int) {
+    private fun drawDashboard(context: GuiGraphicsExtractor, l: Layout, mouseX: Int, mouseY: Int) {
         val x = l.contentX + 6
         val y = l.contentY + 5
         val w = l.contentW - 12
@@ -379,9 +384,9 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             ready -> CYAN
             else -> RED
         }
-        context.drawString(font, micText, x + 10, y + 25, micColor)
+        context.text(font, micText, x + 10, y + 25, micColor)
         if (topH >= 75) {
-            context.drawString(font, trim(VocaboomClient.captureDescription(), cardW - 20), x + 10, y + 43, MUTED)
+            context.text(font, trim(VocaboomClient.captureDescription(), cardW - 20), x + 10, y + 43, MUTED)
         }
 
         drawMiniMeter(context, x + 10, y + topH - 12, cardW - 20, VocaboomClient.inputLevel())
@@ -390,9 +395,9 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         label(context, "SERVEUR", x2 + 10, y + 9, CYAN)
         val settings = ManagerClientState.settings()
         val summary = "${settings.entityRadius} blocs passifs · 6 hostiles · +${settings.hostileSpawnCount} · rayon chunks ${settings.chunkRadius}"
-        context.drawString(font, trim(summary, w - cardW - gap - 20), x2 + 10, y + 27, WHITE)
+        context.text(font, trim(summary, w - cardW - gap - 20), x2 + 10, y + 27, WHITE)
         if (topH >= 75) {
-            context.drawString(font, "Réglages synchronisés", x2 + 10, y + 45, MUTED)
+            context.text(font, "Réglages synchronisés", x2 + 10, y + 45, MUTED)
         }
 
         val by = y + topH + gap
@@ -408,19 +413,19 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
                 val on = settings.enabled(flags[i])
                 val cx = x + 10 + i * cellW
                 context.fill(cx, by + min(bh - 10, 28), cx + 6, by + min(bh - 4, 34), if (on) GREEN else RED)
-                context.drawString(font, trim(names[i], max(1, cellW - 11)), cx + 10, by + min(bh - 12, 27), if (on) WHITE else MUTED)
+                context.text(font, trim(names[i], max(1, cellW - 11)), cx + 10, by + min(bh - 12, 27), if (on) WHITE else MUTED)
             }
         }
     }
 
-    private fun drawHud(context: GuiGraphics, l: Layout, mouseX: Int, mouseY: Int) {
+    private fun drawHud(context: GuiGraphicsExtractor, l: Layout, mouseX: Int, mouseY: Int) {
         val x = l.contentX + 6
         val y = l.contentY + 5
         val w = l.contentW - 12
         val h = l.contentH - 10
         panel(context, x, y, w, h, SURFACE, BORDER)
         label(context, "HUD TACTIQUE TRANSPARENT", x + 10, y + 10, CYAN)
-        context.drawString(font, trim("Chaque information possède sa position, sa taille et sa visibilité.", w - 20), x + 10, y + 24, MUTED)
+        context.text(font, trim("Chaque information possède sa position, sa taille et sa visibilité.", w - 20), x + 10, y + 24, MUTED)
         val gap = 5
         val columns = if (compact()) 1 else 2
         val cardW = (w - 20 - gap * (columns - 1)) / columns
@@ -435,10 +440,10 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             val cy = listY + row * (cardH + gap)
             panel(context, cx, cy, cardW, cardH, SURFACE_2, if (setting.visible) element.color else BORDER)
             context.fill(cx + 7, cy + 8, cx + 10, cy + cardH - 8, if (setting.visible) element.color else MUTED)
-            context.drawString(font, trim(element.label.uppercase(Locale.FRENCH), cardW - 24), cx + 16, cy + (if (compact()) 6 else 8), if (setting.visible) WHITE else MUTED)
+            context.text(font, trim(element.label.uppercase(Locale.FRENCH), cardW - 24), cx + 16, cy + (if (compact()) 6 else 8), if (setting.visible) WHITE else MUTED)
             val hidden = if (setting.visible) "" else " · MASQUÉ"
             val details = "${Math.round(setting.scale * 100.0f)}% · X ${Math.round(setting.x * 100.0f)}% · Y ${Math.round(setting.y * 100.0f)}%$hidden"
-            context.drawString(font, trim(details, cardW - 24), cx + 16, cy + (if (compact()) 17 else 25), MUTED)
+            context.text(font, trim(details, cardW - 24), cx + 16, cy + (if (compact()) 17 else 25), MUTED)
         }
 
         val buttonY = y + h - 31
@@ -448,13 +453,13 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         audioButton(context, x + 15 + editorW, buttonY, resetW, 22, "TOUT RÉINITIALISER", mouseX, mouseY, PURPLE)
     }
 
-    private fun drawAudioLab(context: GuiGraphics, l: Layout, mouseX: Int, mouseY: Int) {
+    private fun drawAudioLab(context: GuiGraphicsExtractor, l: Layout, mouseX: Int, mouseY: Int) {
         val a = audioLayout(l)
         panel(context, a.x, a.y, a.w, a.waveH, SURFACE, BORDER)
         label(context, "SIGNAL MICRO EN DIRECT", a.x + 10, a.y + 8, PURPLE)
         drawWaveform(context, a.x + 9, a.y + 21, a.w - 18, a.waveH - 30)
         val percent = Math.round(VocaboomClient.inputLevel() * 100.0f)
-        context.drawString(font, "$percent%", a.x + a.w - 35, a.y + 8, if (percent > 80) RED else CYAN)
+        context.text(font, "$percent%", a.x + a.w - 35, a.y + 8, if (percent > 80) RED else CYAN)
         audioButton(context, a.x, a.buttonY, a.buttonW, a.buttonH, "ÉCOUTER LE MICRO", mouseX, mouseY, PURPLE)
         audioButton(context, a.x + a.buttonW + a.gap, a.buttonY, a.buttonW, a.buttonH, "TEST HAUT-PARLEUR", mouseX, mouseY, CYAN)
         val analysis = if (VocaboomClient.isRecognitionRunning()) "COUPER L'ANALYSE" else "ACTIVER L'ANALYSE"
@@ -462,28 +467,28 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         if (a.infoH > 18) {
             panel(context, a.x, a.infoY, a.w, a.infoH, SURFACE, BORDER)
             if (a.inputY - a.infoY >= 18) {
-                context.drawString(font, "Format", a.x + 10, a.infoY + 8, MUTED)
-                context.drawString(font, trim(VocaboomClient.captureDescription(), a.w / 2 - 30), a.x + 55, a.infoY + 8, WHITE)
+                context.text(font, "Format", a.x + 10, a.infoY + 8, MUTED)
+                context.text(font, trim(VocaboomClient.captureDescription(), a.w / 2 - 30), a.x + 55, a.infoY + 8, WHITE)
             }
 
             if (a.inputY - a.infoY >= 38) {
-                context.drawString(font, "Dernier", a.x + 10, a.infoY + 24, MUTED)
-                context.drawString(font, trim("« ${VocaboomClient.lastTranscript()} »", a.w - 70), a.x + 55, a.infoY + 24, WHITE)
+                context.text(font, "Dernier", a.x + 10, a.infoY + 24, MUTED)
+                context.text(font, trim("« ${VocaboomClient.lastTranscript()} »", a.w - 70), a.x + 55, a.infoY + 24, WHITE)
             }
 
             if (a.inputY - a.infoY >= 54) {
-                context.drawString(font, "État", a.x + 10, a.infoY + 40, MUTED)
-                context.drawString(font, trim(VocaboomClient.audioTestStatus(), a.w - 70), a.x + 55, a.infoY + 40, CYAN)
+                context.text(font, "État", a.x + 10, a.infoY + 40, MUTED)
+                context.text(font, trim(VocaboomClient.audioTestStatus(), a.w - 70), a.x + 55, a.infoY + 40, CYAN)
             }
 
             drawDeviceSelector(context, "ENTRÉE", VocaboomClient.inputDevice(), a.x + 9, a.inputY, a.w - 18, mouseX, mouseY, PURPLE)
             drawDeviceSelector(context, "SORTIE", VocaboomClient.outputDevice(), a.x + 9, a.outputY, a.w - 18, mouseX, mouseY, CYAN)
             val engine = if (VocaboomClient.usesSimpleVoiceChat()) "Périphériques synchronisés en direct avec Simple Voice Chat" else "Capture Java Sound autonome"
             val languageW = min(174, max(126, a.w / 3))
-            context.drawString(font, trim(engine, a.w - languageW - 30), a.x + 10, a.languageY + 5, MUTED)
+            context.text(font, trim(engine, a.w - languageW - 30), a.x + 10, a.languageY + 5, MUTED)
             audioButton(context, a.x + a.w - languageW - 9, a.languageY, languageW, 22, "LANGUES & INSTALLATION", mouseX, mouseY, PURPLE)
             val access = "Accessibilité…"
-            context.drawString(font, access, a.x + a.w - font.width(access) - 9, a.infoY + 8, 0xFF68738A.toInt())
+            context.text(font, access, a.x + a.w - font.width(access) - 9, a.infoY + 8, 0xFF68738A.toInt())
             drawGainControl(context, a.x + 9, a.gainY, a.w - 18, mouseX, mouseY)
             if (showAccessibility) {
                 drawAccessibilityPanel(context, l, mouseX, mouseY)
@@ -491,30 +496,30 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         }
     }
 
-    private fun drawDeviceSelector(context: GuiGraphics, label: String, device: String, x: Int, y: Int, w: Int, mouseX: Int, mouseY: Int, accent: Int) {
+    private fun drawDeviceSelector(context: GuiGraphicsExtractor, label: String, device: String, x: Int, y: Int, w: Int, mouseX: Int, mouseY: Int, accent: Int) {
         val labelW = if (compact()) 48 else 62
-        context.drawString(font, label, x, y + 6, MUTED)
+        context.text(font, label, x, y + 6, MUTED)
         val bx = x + labelW
         val bw = max(80, w - labelW)
         val hover = inside(mouseX.toDouble(), mouseY.toDouble(), bx, y, bw, 20)
         panel(context, bx, y, bw, 20, if (hover) SURFACE_2 else 0xFF0D1422.toInt(), if (hover) accent else BORDER)
-        context.drawCenteredString(font, "‹", bx + 10, y + 6, accent)
-        context.drawCenteredString(font, trim(device, bw - 46), bx + bw / 2, y + 6, WHITE)
-        context.drawCenteredString(font, "›", bx + bw - 10, y + 6, accent)
+        context.centeredText(font, "‹", bx + 10, y + 6, accent)
+        context.centeredText(font, trim(device, bw - 46), bx + bw / 2, y + 6, WHITE)
+        context.centeredText(font, "›", bx + bw - 10, y + 6, accent)
     }
 
-    private fun drawGainControl(context: GuiGraphics, x: Int, y: Int, w: Int, mouseX: Int, mouseY: Int) {
+    private fun drawGainControl(context: GuiGraphicsExtractor, x: Int, y: Int, w: Int, mouseX: Int, mouseY: Int) {
         val gain = VocaboomClient.inputGain()
-        context.drawString(font, "GAIN MICRO", x, y + 5, MUTED)
-        context.drawString(font, "%.2f×".format(Locale.FRENCH, gain), x + 66, y + 5, CYAN)
+        context.text(font, "GAIN MICRO", x, y + 5, MUTED)
+        context.text(font, "%.2f×".format(Locale.FRENCH, gain), x + 66, y + 5, CYAN)
         val minusX = x + max(110, w - 174)
         val plusX = x + w - 18
         val minusHover = inside(mouseX.toDouble(), mouseY.toDouble(), minusX, y, 18, 18)
         val plusHover = inside(mouseX.toDouble(), mouseY.toDouble(), plusX, y, 18, 18)
         panel(context, minusX, y, 18, 18, if (minusHover) SURFACE_2 else SURFACE, if (minusHover) PURPLE else BORDER)
         panel(context, plusX, y, 18, 18, if (plusHover) SURFACE_2 else SURFACE, if (plusHover) CYAN else BORDER)
-        context.drawCenteredString(font, "−", minusX + 9, y + 5, WHITE)
-        context.drawCenteredString(font, "+", plusX + 9, y + 5, WHITE)
+        context.centeredText(font, "−", minusX + 9, y + 5, WHITE)
+        context.centeredText(font, "+", plusX + 9, y + 5, WHITE)
         val barX = minusX + 23
         val barW = max(1, plusX - barX - 5)
         context.fill(barX, y + 7, barX + barW, y + 11, 0xFF263149.toInt())
@@ -522,20 +527,20 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         context.fillGradient(barX, y + 7, barX + max(1, filled), y + 11, PURPLE, CYAN)
     }
 
-    private fun drawAccessibilityPanel(context: GuiGraphics, l: Layout, mouseX: Int, mouseY: Int) {
+    private fun drawAccessibilityPanel(context: GuiGraphicsExtractor, l: Layout, mouseX: Int, mouseY: Int) {
         val a = accessLayout(l)
         context.fill(l.contentX, l.contentY, l.contentX + l.contentW, l.contentY + l.contentH, 0x99070A12.toInt())
         panel(context, a.x, a.y, a.w, a.h, 0xFF111827.toInt(), PURPLE)
-        context.drawString(font, "ACCESSIBILITÉ", a.x + 11, a.y + 10, PURPLE)
-        context.drawString(font, "Aucun microphone disponible ?", a.x + 11, a.y + 27, WHITE)
+        context.text(font, "ACCESSIBILITÉ", a.x + 11, a.y + 10, PURPLE)
+        context.text(font, "Aucun microphone disponible ?", a.x + 11, a.y + 27, WHITE)
         if (a.h >= 88) {
-            context.drawString(font, "Cette exemption désarme totalement les pièges.", a.x + 11, a.y + 42, MUTED)
+            context.text(font, "Cette exemption désarme totalement les pièges.", a.x + 11, a.y + 42, MUTED)
         }
 
         val enabled = VocaboomClient.hasNoMicrophoneExemption()
         val hover = inside(mouseX.toDouble(), mouseY.toDouble(), a.buttonX, a.buttonY, a.buttonW, a.buttonH)
         panel(context, a.buttonX, a.buttonY, a.buttonW, a.buttonH, if (hover) 0xFF28213F.toInt() else SURFACE_2, if (enabled) GREEN else if (hover) PURPLE else BORDER)
-        context.drawCenteredString(
+        context.centeredText(
             font,
             if (enabled) "MODE SANS MICRO : ACTIVÉ" else "JE N'AI PAS DE MICROPHONE",
             a.buttonX + a.buttonW / 2,
@@ -544,7 +549,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         )
     }
 
-    private fun drawWaveform(context: GuiGraphics, x: Int, y: Int, w: Int, h: Int) {
+    private fun drawWaveform(context: GuiGraphicsExtractor, x: Int, y: Int, w: Int, h: Int) {
         if (h > 2 && w > 2) {
             context.fill(x, y + h / 2, x + w, y + h / 2 + 1, 0xFF2B3850.toInt())
             val history = VocaboomClient.levelHistory()
@@ -563,7 +568,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         }
     }
 
-    private fun drawRules(context: GuiGraphics, l: Layout, mouseX: Int, mouseY: Int) {
+    private fun drawRules(context: GuiGraphicsExtractor, l: Layout, mouseX: Int, mouseY: Int) {
         val x = l.contentX + 6
         val y = l.contentY + 5
         val w = l.contentW - 12
@@ -579,7 +584,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
 
         for (i in numericLabels.indices) {
             val centerX = x + i * numericColumnW + numericColumnW / 2
-            context.drawCenteredString(font, trim(numericLabels[i], numericColumnW - 8), centerX, y + 9, if (i == 2) CYAN else WHITE)
+            context.centeredText(font, trim(numericLabels[i], numericColumnW - 8), centerX, y + 9, if (i == 2) CYAN else WHITE)
             if (i > 0) {
                 context.fill(x + i * numericColumnW, y + 7, x + i * numericColumnW + 1, y + numericH - 7, BORDER)
             }
@@ -620,14 +625,14 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         val hover = canManage && inside(mouseX.toDouble(), mouseY.toDouble(), x + w - applyW, applyY, applyW, applyH)
         panel(context, x + w - applyW, applyY, applyW, applyH, if (canManage) (if (hover) 0xFF765DE0.toInt() else 0xFF5945AD.toInt()) else 0xFF242A37.toInt(), if (canManage) PURPLE else 0xFF3B4352.toInt())
         val applyText = if (canManage) (if (compact()) "APPLIQUER" else "APPLIQUER AU SERVEUR") else "VERROUILLÉ · OP REQUIS"
-        context.drawCenteredString(font, applyText, x + w - applyW / 2, applyY + max(6, (applyH - 8) / 2), if (canManage) WHITE else MUTED)
+        context.centeredText(font, applyText, x + w - applyW / 2, applyY + max(6, (applyH - 8) / 2), if (canManage) WHITE else MUTED)
         if (!compact()) {
             val permission = if (canManage) "Autorisation opérateur confirmée" else "Lecture seule · opérateur niveau 2 requis"
-            context.drawString(font, permission, x, applyY + 9, if (canManage) GREEN else MUTED)
+            context.text(font, permission, x, applyY + 9, if (canManage) GREEN else MUTED)
         }
     }
 
-    private fun drawToggle(context: GuiGraphics, x: Int, y: Int, w: Int, h: Int, label: String, detail: String, flag: Int, mouseX: Int, mouseY: Int) {
+    private fun drawToggle(context: GuiGraphicsExtractor, x: Int, y: Int, w: Int, h: Int, label: String, detail: String, flag: Int, mouseX: Int, mouseY: Int) {
         val hover = inside(mouseX.toDouble(), mouseY.toDouble(), x, y, w, h)
         if (hover) {
             context.fill(x, y, x + w, y + h, SURFACE_2)
@@ -638,16 +643,16 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         val tx = x + w - tw - 8
         val ty = y + max(3, (h - 16) / 2)
         val visibleLabel = trim(label, max(1, tx - x - 15))
-        context.drawString(font, visibleLabel, x + 9, y + max(5, (h - 8) / 2), if (on) WHITE else MUTED)
+        context.text(font, visibleLabel, x + 9, y + max(5, (h - 8) / 2), if (on) WHITE else MUTED)
         if (!compact() && w > 480) {
-            context.drawString(font, detail, x + 225, y + max(5, (h - 8) / 2), MUTED)
+            context.text(font, detail, x + 225, y + max(5, (h - 8) / 2), MUTED)
         }
 
         context.fill(tx, ty, tx + tw, ty + 16, if (on) 0xFF28574E.toInt() else 0xFF3B252F.toInt())
         context.fill(if (on) tx + tw - 13 else tx + 3, ty + 3, if (on) tx + tw - 3 else tx + 13, ty + 13, if (on) CYAN else RED)
     }
 
-    private fun drawDictionary(context: GuiGraphics, l: Layout, mouseX: Int, mouseY: Int) {
+    private fun drawDictionary(context: GuiGraphicsExtractor, l: Layout, mouseX: Int, mouseY: Int) {
         if (showDictionaryEditor) {
             drawDictionaryEditor(context, l, mouseX, mouseY)
             return
@@ -663,11 +668,11 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         val canManage = ManagerClientState.canManage()
         val addHover = inside(mouseX.toDouble(), mouseY.toDouble(), addX, topY, addW, topH)
         panel(context, addX, topY, addW, topH, if (addHover && canManage) SURFACE_2 else SURFACE, if (canManage) (if (addHover) GREEN else BORDER) else 0xFF303746.toInt())
-        context.drawCenteredString(font, if (canManage) "+ AJOUTER" else "LECTURE SEULE", addX + addW / 2, topY + max(5, (topH - 8) / 2), if (canManage) GREEN else MUTED)
+        context.centeredText(font, if (canManage) "+ AJOUTER" else "LECTURE SEULE", addX + addW / 2, topY + max(5, (topH - 8) / 2), if (canManage) GREEN else MUTED)
         if (canManage) {
             drawResetButton(context, l, mouseX, mouseY)
         }
-        context.drawString(font, trim(languageSummary, w), x, y - (if (compact()) 11 else 13), MUTED)
+        context.text(font, trim(languageSummary, w), x, y - (if (compact()) 11 else 13), MUTED)
         val bottom = l.contentY + l.contentH - 5
         val rowH = if (compact()) 22 else 31
         val filtered = filteredDictionary()
@@ -687,39 +692,39 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
                 else -> CYAN
             }
             context.fill(x + 7, ry + rowH / 2 - 2, x + 12, ry + rowH / 2 + 3, marker)
-            context.drawString(font, trim(entry[0], if (compact()) w / 2 - 20 else 210), x + 18, ry + max(5, (rowH - 10) / 2), WHITE)
-            context.drawString(font, trim(rowDescription(entry), if (compact()) w / 2 - 10 else w - 245), x + (if (compact()) w / 2 else 235), ry + max(5, (rowH - 10) / 2), MUTED)
+            context.text(font, trim(entry[0], if (compact()) w / 2 - 20 else 210), x + 18, ry + max(5, (rowH - 10) / 2), WHITE)
+            context.text(font, trim(rowDescription(entry), if (compact()) w / 2 - 10 else w - 245), x + (if (compact()) w / 2 else 235), ry + max(5, (rowH - 10) / 2), MUTED)
             if (canManage && !compact() && (custom || hover)) {
-                context.drawString(font, "ÉDITER", x + w - 48, ry + max(5, (rowH - 10) / 2), if (custom) GREEN else MUTED)
+                context.text(font, "ÉDITER", x + w - 48, ry + max(5, (rowH - 10) / 2), if (custom) GREEN else MUTED)
             }
         }
 
         if (filtered.isEmpty()) {
-            context.drawCenteredString(font, "Aucun résultat", x + w / 2, y + 30, MUTED)
+            context.centeredText(font, "Aucun résultat", x + w / 2, y + 30, MUTED)
         }
     }
 
-    private fun drawDictionaryEditor(context: GuiGraphics, l: Layout, mouseX: Int, mouseY: Int) {
+    private fun drawDictionaryEditor(context: GuiGraphicsExtractor, l: Layout, mouseX: Int, mouseY: Int) {
         val e = dictionaryEditorLayout(l)
         context.fill(l.contentX, l.contentY, l.contentX + l.contentW, l.contentY + l.contentH, BG)
         panel(context, e.x, e.y, e.w, e.h, 0xFF111827.toInt(), PURPLE)
-        context.drawString(font, dictionaryEditorTitle(), e.x + 12, e.y + 10, PURPLE)
-        context.drawString(font, "Expression reconnue", e.x + 12, e.y + 22, MUTED)
-        context.drawString(font, trim("Cible · choisissez dans la liste ou saisissez un ID exact", e.w - 24), e.x + 12, e.targetY - 9, MUTED)
+        context.text(font, dictionaryEditorTitle(), e.x + 12, e.y + 10, PURPLE)
+        context.text(font, "Expression reconnue", e.x + 12, e.y + 22, MUTED)
+        context.text(font, trim("Cible · choisissez dans la liste ou saisissez un ID exact", e.w - 24), e.x + 12, e.targetY - 9, MUTED)
         val selectorW = (e.w - 29) / 2
         val typeHover = inside(mouseX.toDouble(), mouseY.toDouble(), e.x + 12, e.typeY, selectorW, 20)
         panel(context, e.x + 12, e.typeY, selectorW, 20, if (typeHover) SURFACE_2 else SURFACE, if (typeHover) CYAN else BORDER)
-        context.drawCenteredString(font, "TYPE · ${dictionaryTypeLabel()}", e.x + 12 + selectorW / 2, e.typeY + 6, CYAN)
+        context.centeredText(font, "TYPE · ${dictionaryTypeLabel()}", e.x + 12 + selectorW / 2, e.typeY + 6, CYAN)
         val languageX = e.x + 17 + selectorW
         val languageHover = inside(mouseX.toDouble(), mouseY.toDouble(), languageX, e.typeY, selectorW, 20)
         panel(context, languageX, e.typeY, selectorW, 20, if (languageHover) SURFACE_2 else SURFACE, if (languageHover) PURPLE else BORDER)
-        context.drawCenteredString(font, "LANGUE · ${dictionaryEditLanguage.uppercase(Locale.ROOT)}", languageX + selectorW / 2, e.typeY + 6, PURPLE)
+        context.centeredText(font, "LANGUE · ${dictionaryEditLanguage.uppercase(Locale.ROOT)}", languageX + selectorW / 2, e.typeY + 6, PURPLE)
         val picker = e.picker()
         val options = filteredTargetOptions()
         targetScroll = clampScroll(targetScroll, options.size, picker.visible())
         drawOptionList(context, picker, options, targetScroll, mouseX, mouseY, highlighted = targetField?.value?.trim())
         if (options.isEmpty() && picker.visible() > 0) {
-            context.drawString(font, trim("Aucune cible de ce type ne correspond", picker.w - 8), picker.x + 4, picker.y + 3, MUTED)
+            context.text(font, trim("Aucune cible de ce type ne correspond", picker.w - 8), picker.x + 4, picker.y + 3, MUTED)
         }
         drawEditorButtons(context, e.x + 12, e.buttonY, e.w - 24, dictionaryEditorButtons(), mouseX, mouseY)
     }
@@ -741,7 +746,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         add(EditorButton("ANNULER", MUTED) { closeDictionaryEditor() })
     }
 
-    private fun drawEditorButtons(context: GuiGraphics, x: Int, y: Int, w: Int, buttons: List<EditorButton>, mouseX: Int, mouseY: Int) {
+    private fun drawEditorButtons(context: GuiGraphicsExtractor, x: Int, y: Int, w: Int, buttons: List<EditorButton>, mouseX: Int, mouseY: Int) {
         val buttonW = editorButtonWidth(w, buttons.size)
         for ((i, button) in buttons.withIndex()) {
             editorButton(context, x + i * (buttonW + 5), y, buttonW, 22, button.text, mouseX, mouseY, button.accent)
@@ -759,7 +764,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
     private fun editorButtonWidth(w: Int, count: Int): Int = (w - 5 * (count - 1)) / count
 
     private fun drawOptionList(
-        context: GuiGraphics,
+        context: GuiGraphicsExtractor,
         box: ListBox,
         options: List<TargetOption>,
         scroll: Int,
@@ -781,14 +786,14 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             }
             val color = if (option.id == highlighted) CYAN else WHITE
             if (option.label.isEmpty()) {
-                context.drawString(font, trim(option.id, textW), box.x + 4, ry + 2, color)
+                context.text(font, trim(option.id, textW), box.x + 4, ry + 2, color)
             } else {
                 val labelW = textW / 2
-                context.drawString(font, trim(option.label, labelW - 4), box.x + 4, ry + 2, color)
-                context.drawString(font, trim(option.id, textW - labelW), box.x + 4 + labelW, ry + 2, MUTED)
+                context.text(font, trim(option.label, labelW - 4), box.x + 4, ry + 2, color)
+                context.text(font, trim(option.id, textW - labelW), box.x + 4 + labelW, ry + 2, MUTED)
             }
             if (removable) {
-                context.drawString(font, "✕", box.x + box.w - 13, ry + 2, RED)
+                context.text(font, "✕", box.x + box.w - 13, ry + 2, RED)
             }
         }
     }
@@ -801,34 +806,34 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         return if (index < size) index else -1
     }
 
-    private fun editorButton(context: GuiGraphics, x: Int, y: Int, w: Int, h: Int, text: String, mouseX: Int, mouseY: Int, accent: Int) {
+    private fun editorButton(context: GuiGraphicsExtractor, x: Int, y: Int, w: Int, h: Int, text: String, mouseX: Int, mouseY: Int, accent: Int) {
         val hover = inside(mouseX.toDouble(), mouseY.toDouble(), x, y, w, h)
         panel(context, x, y, w, h, if (hover) SURFACE_2 else SURFACE, if (hover) accent else BORDER)
-        context.drawCenteredString(font, text, x + w / 2, y + 7, if (hover) accent else WHITE)
+        context.centeredText(font, text, x + w / 2, y + 7, if (hover) accent else WHITE)
     }
 
-    private fun drawResetButton(context: GuiGraphics, l: Layout, mouseX: Int, mouseY: Int) {
+    private fun drawResetButton(context: GuiGraphicsExtractor, l: Layout, mouseX: Int, mouseY: Int) {
         val x = resetButtonX(l)
         val y = l.contentY + 5
         val w = headerButtonW(l)
         val h = if (compact()) 18 else 22
         val hover = inside(mouseX.toDouble(), mouseY.toDouble(), x, y, w, h)
         panel(context, x, y, w, h, if (hover) SURFACE_2 else SURFACE, if (hover) RED else BORDER)
-        context.drawCenteredString(font, trim("RÉINITIALISER", w - 4), x + w / 2, y + max(5, (h - 8) / 2), RED)
+        context.centeredText(font, trim("RÉINITIALISER", w - 4), x + w / 2, y + max(5, (h - 8) / 2), RED)
     }
 
-    private fun drawResetConfirm(context: GuiGraphics, l: Layout, mouseX: Int, mouseY: Int) {
+    private fun drawResetConfirm(context: GuiGraphicsExtractor, l: Layout, mouseX: Int, mouseY: Int) {
         val dialog = resetDialog(l)
         context.fill(l.contentX, l.contentY, l.contentX + l.contentW, l.contentY + l.contentH, 0x99070A12.toInt())
         panel(context, dialog.x, dialog.y, dialog.w, dialog.h, 0xFF111827.toInt(), RED)
-        context.drawString(font, "Tout réinitialiser ?", dialog.x + 12, dialog.y + 10, RED)
+        context.text(font, "Tout réinitialiser ?", dialog.x + 12, dialog.y + 10, RED)
         for ((i, line) in dialog.lines.withIndex()) {
-            context.drawString(font, line, dialog.x + 12, dialog.y + 26 + i * 10, WHITE)
+            context.text(font, line, dialog.x + 12, dialog.y + 26 + i * 10, WHITE)
         }
         drawEditorButtons(context, dialog.x + 12, dialog.buttonY, dialog.w - 24, resetButtons(), mouseX, mouseY)
     }
 
-    private fun drawFamilies(context: GuiGraphics, l: Layout, mouseX: Int, mouseY: Int) {
+    private fun drawFamilies(context: GuiGraphicsExtractor, l: Layout, mouseX: Int, mouseY: Int) {
         if (showFamilyEditor) {
             drawFamilyEditor(context, l, mouseX, mouseY)
             return
@@ -842,7 +847,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         val canManage = ManagerClientState.canManage()
         val addHover = canManage && inside(mouseX.toDouble(), mouseY.toDouble(), x + w - addW, topY, addW, topH)
         panel(context, x + w - addW, topY, addW, topH, if (addHover) SURFACE_2 else SURFACE, if (canManage) (if (addHover) GREEN else BORDER) else 0xFF303746.toInt())
-        context.drawCenteredString(font, if (canManage) "+ NOUVELLE" else "LECTURE SEULE", x + w - addW / 2, topY + max(5, (topH - 8) / 2), if (canManage) GREEN else MUTED)
+        context.centeredText(font, if (canManage) "+ NOUVELLE" else "LECTURE SEULE", x + w - addW / 2, topY + max(5, (topH - 8) / 2), if (canManage) GREEN else MUTED)
         if (canManage) {
             drawResetButton(context, l, mouseX, mouseY)
         }
@@ -855,11 +860,11 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             drawFamilyRow(context, rows[i + familyScroll], x, y + i * rowH, w, mouseX, mouseY)
         }
         if (rows.isEmpty()) {
-            context.drawCenteredString(font, "Aucune famille", x + w / 2, y + 30, MUTED)
+            context.centeredText(font, "Aucune famille", x + w / 2, y + 30, MUTED)
         }
     }
 
-    private fun drawFamilyRow(context: GuiGraphics, row: FamilyRow, x: Int, y: Int, w: Int, mouseX: Int, mouseY: Int) {
+    private fun drawFamilyRow(context: GuiGraphicsExtractor, row: FamilyRow, x: Int, y: Int, w: Int, mouseX: Int, mouseY: Int) {
         val rowH = familyRowH()
         val hover = inside(mouseX.toDouble(), mouseY.toDouble(), x, y, w, rowH - 2)
         panel(context, x, y, w, rowH - 2, if (hover) SURFACE_2 else SURFACE, if (hover) PURPLE else BORDER)
@@ -868,33 +873,33 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         val count = if (row.members.size == 1) "1 élément" else "${row.members.size} éléments"
         context.fill(x + 7, y + rowH / 2 - 2, x + 12, y + rowH / 2 + 3, status.color)
         if (compact()) {
-            context.drawString(font, trim(row.name, w / 2 - 24), x + 18, textY, WHITE)
-            context.drawString(font, trim(status.label, w / 4 - 4), x + w / 2, textY, status.color)
-            context.drawString(font, trim(count, w / 4 - 4), x + w * 3 / 4, textY, MUTED)
+            context.text(font, trim(row.name, w / 2 - 24), x + 18, textY, WHITE)
+            context.text(font, trim(status.label, w / 4 - 4), x + w / 2, textY, status.color)
+            context.text(font, trim(count, w / 4 - 4), x + w * 3 / 4, textY, MUTED)
         } else {
-            context.drawString(font, trim(row.name, 165), x + 18, textY, WHITE)
-            context.drawString(font, status.label, x + 190, textY, status.color)
-            context.drawString(font, count, x + 270, textY, MUTED)
-            context.drawString(font, trim(row.members.joinToString(", "), w - 365), x + 355, textY, MUTED)
+            context.text(font, trim(row.name, 165), x + 18, textY, WHITE)
+            context.text(font, status.label, x + 190, textY, status.color)
+            context.text(font, count, x + 270, textY, MUTED)
+            context.text(font, trim(row.members.joinToString(", "), w - 365), x + 355, textY, MUTED)
         }
     }
 
-    private fun drawFamilyEditor(context: GuiGraphics, l: Layout, mouseX: Int, mouseY: Int) {
+    private fun drawFamilyEditor(context: GuiGraphicsExtractor, l: Layout, mouseX: Int, mouseY: Int) {
         val f = familyEditorLayout(l)
         panel(context, f.x, f.y, f.w, f.h, 0xFF111827.toInt(), PURPLE)
         val title = familyOriginalName?.let { "FAMILLE · $it" } ?: "NOUVELLE FAMILLE"
-        context.drawString(font, trim(title, f.w - 20), f.x + 10, f.y + 8, PURPLE)
-        context.drawString(font, "Nom", f.x + 10, f.nameY - 10, MUTED)
+        context.text(font, trim(title, f.w - 20), f.x + 10, f.y + 8, PURPLE)
+        context.text(font, "Nom", f.x + 10, f.nameY - 10, MUTED)
         val (hint, hintColor) = familyNameHint()
-        context.drawString(font, trim(hint, f.w - f.nameW - 28), f.x + 18 + f.nameW, f.nameY + 6, hintColor)
-        context.drawString(font, trim("ÉLÉMENTS · ${familyMembers.size}", f.columnW), f.x + 10, f.columnY, CYAN)
-        context.drawString(font, trim("AJOUTER · bloc, objet ou #tag", f.columnW), f.rightX, f.columnY, GREEN)
+        context.text(font, trim(hint, f.w - f.nameW - 28), f.x + 18 + f.nameW, f.nameY + 6, hintColor)
+        context.text(font, trim("ÉLÉMENTS · ${familyMembers.size}", f.columnW), f.x + 10, f.columnY, CYAN)
+        context.text(font, trim("AJOUTER · bloc, objet ou #tag", f.columnW), f.rightX, f.columnY, GREEN)
 
         val members = f.members()
         familyMemberScroll = clampScroll(familyMemberScroll, familyMembers.size, members.visible())
         drawOptionList(context, members, familyMembers.map { memberOption(it) }, familyMemberScroll, mouseX, mouseY, removable = true)
         if (familyMembers.isEmpty() && members.visible() > 0) {
-            context.drawString(font, trim("Aucun élément · ajoutez-en à droite", members.w - 8), members.x + 4, members.y + 3, MUTED)
+            context.text(font, trim("Aucun élément · ajoutez-en à droite", members.w - 8), members.x + 4, members.y + 3, MUTED)
         }
         val results = f.results()
         val options = filteredMemberOptions()
@@ -914,7 +919,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         }
     }
 
-    private fun drawHistory(context: GuiGraphics, l: Layout) {
+    private fun drawHistory(context: GuiGraphicsExtractor, l: Layout) {
         val x = l.contentX + 6
         val y = l.contentY + 5
         val w = l.contentW - 12
@@ -923,23 +928,23 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         val entries = ManagerClientState.history()
         if (entries.isEmpty()) {
             panel(context, x, y, w, min(70, l.contentH - 10), SURFACE, BORDER)
-            context.drawCenteredString(font, "Aucune phrase reconnue pendant cette session", x + w / 2, y + 25, MUTED)
+            context.centeredText(font, "Aucune phrase reconnue pendant cette session", x + w / 2, y + 25, MUTED)
         } else {
             for (i in 0 until min(visible, entries.size)) {
                 val entry = entries[i]
                 val ry = y + i * rowH
                 panel(context, x, ry, w, rowH - 3, SURFACE, BORDER)
-                context.drawString(font, entry.time, x + 8, ry + max(5, (rowH - 11) / 2), CYAN)
-                context.drawString(font, trim("« ${entry.heard} »", if (compact()) w / 2 else 180), x + 65, ry + max(5, (rowH - 11) / 2), WHITE)
+                context.text(font, entry.time, x + 8, ry + max(5, (rowH - 11) / 2), CYAN)
+                context.text(font, trim("« ${entry.heard} »", if (compact()) w / 2 else 180), x + 65, ry + max(5, (rowH - 11) / 2), WHITE)
                 if (w > 320) {
                     val targetX = x + (if (compact()) w / 2 + 65 else 255)
-                    context.drawString(font, trim(entry.target, w - (if (compact()) w / 2 + 78 else 265)), targetX, ry + max(5, (rowH - 11) / 2), MUTED)
+                    context.text(font, trim(entry.target, w - (if (compact()) w / 2 + 78 else 265)), targetX, ry + max(5, (rowH - 11) / 2), MUTED)
                 }
             }
         }
     }
 
-    private fun drawTeamChat(context: GuiGraphics, l: Layout, mouseX: Int, mouseY: Int) {
+    private fun drawTeamChat(context: GuiGraphicsExtractor, l: Layout, mouseX: Int, mouseY: Int) {
         val x = l.contentX + 6
         val y = l.contentY + 5
         val w = l.contentW - 12
@@ -947,8 +952,8 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         panel(context, x, y, w, max(30, inputY - y - 5), SURFACE, BORDER)
         val teamName = ManagerClientState.viewerTeam()
         val header = if (teamName.isBlank()) "CHAT D'ÉQUIPE · AUCUNE ÉQUIPE" else "CHAT PRIVÉ · $teamName"
-        context.drawString(font, header, x + 9, y + 8, if (teamName.isBlank()) MUTED else CYAN)
-        context.drawString(font, "Visible uniquement par les membres connectés", x + 9, y + 21, MUTED)
+        context.text(font, header, x + 9, y + 8, if (teamName.isBlank()) MUTED else CYAN)
+        context.text(font, "Visible uniquement par les membres connectés", x + 9, y + 21, MUTED)
         val labels = arrayOf("DANGER", "ENNEMI", "RESSOURCE")
         val gap = 4
         val pingY = y + 36
@@ -965,7 +970,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             audioButton(context, bx, pingY, bw, 20, "PING ${labels[i]}", mouseX, mouseY, accent)
         }
 
-        context.drawString(font, trim("Commande : /ping <danger|ennemi|ressource|rally> [cible]", w - 18), x + 9, pingY + 25, PURPLE)
+        context.text(font, trim("Commande : /ping <danger|ennemi|ressource|rally> [cible]", w - 18), x + 9, pingY + 25, PURPLE)
         val messagesTop = pingY + 39
         val messagesBottom = inputY - 5
         val rowH = if (compact()) 14 else 18
@@ -977,28 +982,28 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         for (i in first until messages.size) {
             val message = messages[i]
             val ry = messagesTop + row++ * rowH
-            context.drawString(font, message.time, x + 9, ry + 3, MUTED)
+            context.text(font, message.time, x + 9, ry + 3, MUTED)
             val color = if (message.sender.equals(ManagerClientState.viewerName(), ignoreCase = true)) CYAN else WHITE
-            context.drawString(font, trim("<${message.sender}> ${message.message}", w - 64), x + 58, ry + 3, color)
+            context.text(font, trim("<${message.sender}> ${message.message}", w - 64), x + 58, ry + 3, color)
         }
 
         if (messages.isEmpty()) {
             val empty = if (teamName.isBlank()) "Rejoignez une équipe pour discuter" else "Aucun message pendant cette session"
-            context.drawCenteredString(font, empty, x + w / 2, messagesTop + 18, MUTED)
+            context.centeredText(font, empty, x + w / 2, messagesTop + 18, MUTED)
         }
 
         val sendX = x + w - 92
         audioButton(context, sendX, inputY, 92, 22, "ENVOYER", mouseX, mouseY, CYAN)
     }
 
-    private fun drawTeams(context: GuiGraphics, l: Layout, mouseX: Int, mouseY: Int) {
+    private fun drawTeams(context: GuiGraphicsExtractor, l: Layout, mouseX: Int, mouseY: Int) {
         val t = teamLayout(l)
         val canManage = ManagerClientState.canManage()
         panel(context, t.x, t.y, t.w, t.headerH, SURFACE, BORDER)
-        context.drawString(font, "ÉQUIPES · RÔLES · VOIX · BASES", t.x + 9, t.y + 8, if (canManage) PURPLE else CYAN)
+        context.text(font, "ÉQUIPES · RÔLES · VOIX · BASES", t.x + 9, t.y + 8, if (canManage) PURPLE else CYAN)
         val viewerTeam = ManagerClientState.viewerTeam().ifBlank { "aucune" }
         val status = "Votre équipe : $viewerTeam · rôle ${ManagerClientState.viewerRole()}${if (canManage) " · administration OP" else ""}"
-        context.drawString(font, trim(status, t.w - 18), t.x + 9, t.y + 22, MUTED)
+        context.text(font, trim(status, t.w - 18), t.x + 9, t.y + 22, MUTED)
         val invite = ManagerClientState.invite()
         if (invite != null) {
             val half = (t.fieldW - 3) / 2
@@ -1011,16 +1016,16 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             } else {
                 "${ManagerClientState.viewerTeam()} · ${ManagerClientState.viewerRole()}"
             }
-            context.drawCenteredString(font, ownTeam, t.x + t.fieldW / 2, t.fieldY + 6, WHITE)
+            context.centeredText(font, ownTeam, t.x + t.fieldW / 2, t.fieldY + 6, WHITE)
         }
 
         val online = ManagerClientState.onlinePlayers()
         val selected = selectedPlayerName()
         val selectorHover = inside(mouseX.toDouble(), mouseY.toDouble(), t.playerX, t.fieldY, t.fieldW, 20)
         panel(context, t.playerX, t.fieldY, t.fieldW, 20, if (selectorHover) SURFACE_2 else 0xFF0B101C.toInt(), if (selectorHover) CYAN else BORDER)
-        context.drawString(font, "‹", t.playerX + 7, t.fieldY + 6, if (online.isEmpty()) MUTED else CYAN)
-        context.drawCenteredString(font, if (online.isEmpty()) "AUCUN JOUEUR CONNECTÉ" else "$selected · CONNECTÉ", t.playerX + t.fieldW / 2, t.fieldY + 6, if (online.isEmpty()) MUTED else WHITE)
-        context.drawString(font, "›", t.playerX + t.fieldW - 13, t.fieldY + 6, if (online.isEmpty()) MUTED else CYAN)
+        context.text(font, "‹", t.playerX + 7, t.fieldY + 6, if (online.isEmpty()) MUTED else CYAN)
+        context.centeredText(font, if (online.isEmpty()) "AUCUN JOUEUR CONNECTÉ" else "$selected · CONNECTÉ", t.playerX + t.fieldW / 2, t.fieldY + 6, if (online.isEmpty()) MUTED else WHITE)
+        context.text(font, "›", t.playerX + t.fieldW - 13, t.fieldY + 6, if (online.isEmpty()) MUTED else CYAN)
         var teamActionY = t.buttonY
         if (canManage) {
             val labels = arrayOf("CRÉER + CHEF", "SUPPRIMER", "AJOUTER", "RETIRER", "NOMMER CHEF")
@@ -1031,7 +1036,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         val teamLabels = arrayOf("INVITER", "OFFICIER", "AMÉLIORER", if (canManage) "MODE VOCAL" else "VOCAL · OP")
         drawActionRow(context, t.x, teamActionY, t.w, teamLabels, mouseX, mouseY)
         if (!compact()) {
-            context.drawString(font, "Claims ennemis inviolables · la voix ne détruit que les claims de sa propre équipe", t.x + 9, teamActionY + 28, MUTED)
+            context.text(font, "Claims ennemis inviolables · la voix ne détruit que les claims de sa propre équipe", t.x + 9, teamActionY + 28, MUTED)
         }
 
         val teams = ManagerClientState.teams()
@@ -1042,7 +1047,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         teamScroll = min(teamScroll, max(0, teams.size - visible))
         if (teams.isEmpty()) {
             panel(context, t.x, listY, t.w, min(64, bottom - listY), SURFACE, BORDER)
-            context.drawCenteredString(font, "Aucune équipe · créez-en une avec un compte opérateur", t.x + t.w / 2, listY + 23, MUTED)
+            context.centeredText(font, "Aucune équipe · créez-en une avec un compte opérateur", t.x + t.w / 2, listY + 23, MUTED)
         } else {
             for (i in 0 until min(visible, teams.size - teamScroll)) {
                 val team = teams[i + teamScroll]
@@ -1050,26 +1055,26 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
                 val hover = inside(mouseX.toDouble(), mouseY.toDouble(), t.x, ry, t.w, rowH - 3)
                 panel(context, t.x, ry, t.w, rowH - 3, if (hover) SURFACE_2 else SURFACE, if (hover) PURPLE else BORDER)
                 context.fill(t.x + 8, ry + 8, t.x + 13, ry + rowH - 11, PURPLE)
-                context.drawString(font, team.name, t.x + 20, ry + 7, WHITE)
+                context.text(font, team.name, t.x + 20, ry + 7, WHITE)
                 val members = if (team.members.isEmpty()) "Aucun joueur" else team.members.joinToString(", ")
-                context.drawString(font, trim("Membres : $members", t.w - 145), t.x + 20, ry + 20, MUTED)
+                context.text(font, trim("Membres : $members", t.w - 145), t.x + 20, ry + 20, MUTED)
                 val leader = if (team.leader.isBlank()) "Chef non défini" else "Chef : ${team.leader}"
                 val teamBase = team.base
                 val base = if (teamBase == null) " · base à placer" else " · base ${teamBase.x}, ${teamBase.z} · ${teamBase.chunks} chunks"
                 if (!compact()) {
-                    context.drawString(font, trim("$leader$base", t.w - 145), t.x + 20, ry + 32, if (teamBase == null) MUTED else GREEN)
+                    context.text(font, trim("$leader$base", t.w - 145), t.x + 20, ry + 32, if (teamBase == null) MUTED else GREEN)
                 }
 
                 val badge = "${team.voiceMode} · ${if (teamBase == null) "SANS BASE" else "NIV. ${teamBase.radius}"}"
-                context.drawString(font, badge, t.x + t.w - font.width(badge) - 8, ry + 7, if (teamBase == null) MUTED else GREEN)
+                context.text(font, badge, t.x + t.w - font.width(badge) - 8, ry + 7, if (teamBase == null) MUTED else GREEN)
                 if (!compact() && team.officers.isNotEmpty()) {
-                    context.drawString(font, trim("Officiers : ${team.officers.joinToString(", ")}", t.w / 3), t.x + t.w * 2 / 3, ry + 32, PURPLE)
+                    context.text(font, trim("Officiers : ${team.officers.joinToString(", ")}", t.w / 3), t.x + t.w * 2 / 3, ry + 32, PURPLE)
                 }
             }
         }
     }
 
-    private fun drawActionRow(context: GuiGraphics, x: Int, y: Int, w: Int, labels: Array<String>, mouseX: Int, mouseY: Int) {
+    private fun drawActionRow(context: GuiGraphicsExtractor, x: Int, y: Int, w: Int, labels: Array<String>, mouseX: Int, mouseY: Int) {
         val gap = 4
         val bw = max(1, (w - gap * (labels.size - 1)) / labels.size)
 
@@ -1085,23 +1090,26 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         }
     }
 
-    private fun audioButton(context: GuiGraphics, x: Int, y: Int, w: Int, h: Int, text: String, mouseX: Int, mouseY: Int, accent: Int) {
+    private fun audioButton(context: GuiGraphicsExtractor, x: Int, y: Int, w: Int, h: Int, text: String, mouseX: Int, mouseY: Int, accent: Int) {
         val hover = inside(mouseX.toDouble(), mouseY.toDouble(), x, y, w, h)
         panel(context, x, y, w, h, if (hover) SURFACE_2 else SURFACE, if (hover) accent else BORDER)
-        context.drawCenteredString(font, trim(text, w - 8), x + w / 2, y + max(6, (h - 8) / 2), if (hover) accent else WHITE)
+        context.centeredText(font, trim(text, w - 8), x + w / 2, y + max(6, (h - 8) / 2), if (hover) accent else WHITE)
     }
 
-    private fun drawMiniMeter(context: GuiGraphics, x: Int, y: Int, w: Int, level: Float) {
+    private fun drawMiniMeter(context: GuiGraphicsExtractor, x: Int, y: Int, w: Int, level: Float) {
         context.fill(x, y, x + w, y + 4, 0xFF263149.toInt())
         val filled = Math.round(w * min(1.0f, level))
         context.fillGradient(x, y, x + filled, y + 4, CYAN, if (level > 0.8f) RED else PURPLE)
     }
 
-    private fun label(context: GuiGraphics, text: String, x: Int, y: Int, color: Int) {
-        context.drawString(font, text, x, y, color)
+    private fun label(context: GuiGraphicsExtractor, text: String, x: Int, y: Int, color: Int) {
+        context.text(font, text, x, y, color)
     }
 
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseClicked(event: MouseButtonEvent, doubleClick: Boolean): Boolean {
+        val mouseX = event.x()
+        val mouseY = event.y()
+        val button = event.button()
         if (showResetConfirm) {
             val dialog = resetDialog(layout())
             if (button == 0) {
@@ -1142,7 +1150,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             }
         }
 
-        return super.mouseClicked(mouseX, mouseY, button)
+        return super.mouseClicked(event, doubleClick)
     }
 
     private fun handleHudClick(l: Layout, mouseX: Double, mouseY: Double): Boolean {
@@ -1154,7 +1162,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         val resetW = min(132, max(88, w / 4))
         val editorW = w - resetW - 25
         if (inside(mouseX, mouseY, x + 10, buttonY, editorW, 22)) {
-            minecraft?.setScreen(HudEditorScreen(this))
+            minecraft.gui.setScreen(HudEditorScreen(this))
             return true
         }
         if (inside(mouseX, mouseY, x + 15 + editorW, buttonY, resetW, 22)) {
@@ -1413,7 +1421,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         val alias = aliasField?.value?.trim() ?: ""
         if (alias.length < 3) {
             notice("Le mot doit contenir au moins 3 caractères")
-        } else if (ResourceLocation.tryParse(target) == null) {
+        } else if (Identifier.tryParse(target) == null) {
             notice("ID Minecraft invalide")
         } else {
             val json = ManagerClientState.dictionaryJsonWithUpsert(dictionaryOriginalAlias, dictionaryOriginalLanguage, alias, dictionaryEditLanguage, type, target)
@@ -1624,7 +1632,8 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         }
     }
 
-    override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
+    override fun keyPressed(event: KeyEvent): Boolean {
+        val keyCode = event.key()
         if (showResetConfirm) {
             if (keyCode == InputConstants.KEY_ESCAPE) {
                 showResetConfirm = false
@@ -1636,7 +1645,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             return true
         }
 
-        return super.keyPressed(keyCode, scanCode, modifiers)
+        return super.keyPressed(event)
     }
 
     private fun handleTeamsClick(l: Layout, mouseX: Double, mouseY: Double): Boolean {
@@ -2214,7 +2223,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         private fun buildTargetOptions(type: String): List<TargetOption> = when (type) {
             "family" -> ManagerClientState.familyNames().map { TargetOption(it, "${Vocaboom.MOD_ID}:$it") }
             "block" -> registryOptions(BuiltInRegistries.BLOCK) { it.name.string }
-            "item" -> registryOptions(BuiltInRegistries.ITEM) { it.description.string }
+            "item" -> registryOptions(BuiltInRegistries.ITEM) { Component.translatable(it.descriptionId).string }
             "entity" -> registryOptions(BuiltInRegistries.ENTITY_TYPE) { it.description.string }.filter { it.id != "minecraft:player" }
             "potion" -> potionOptions()
             else -> listOf()
@@ -2223,13 +2232,13 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         /** Block and item ids (air excluded, as the server refuses it) then block and item tags, keyed by what gets saved. */
         private fun buildMemberOptions(): Map<String, TargetOption> {
             val result = LinkedHashMap<String, TargetOption>()
-            val ids = registryOptions(BuiltInRegistries.BLOCK) { it.name.string } + registryOptions(BuiltInRegistries.ITEM) { it.description.string }
+            val ids = registryOptions(BuiltInRegistries.BLOCK) { it.name.string } + registryOptions(BuiltInRegistries.ITEM) { Component.translatable(it.descriptionId).string }
             for (option in ids.sortedBy { it.label.lowercase(Locale.FRENCH) }) {
                 if (!option.id.endsWith(":air")) {
                     result.putIfAbsent(option.id, option)
                 }
             }
-            val tags = BuiltInRegistries.BLOCK.tagNames.toList().map { "#${it.location()}" } + BuiltInRegistries.ITEM.tagNames.toList().map { "#${it.location()}" }
+            val tags = BuiltInRegistries.BLOCK.listTagIds().toList().map { "#${it.location()}" } + BuiltInRegistries.ITEM.listTagIds().toList().map { "#${it.location()}" }
             for (tag in tags.sorted()) {
                 result.putIfAbsent(tag, TargetOption("Tag", tag))
             }
@@ -2241,9 +2250,9 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
 
         private fun potionOptions(): List<TargetOption> {
             val level = Minecraft.getInstance().level ?: return listOf()
-            return level.registryAccess().registryOrThrow(Registries.POTION).holders().toList().mapNotNull { holder ->
-                val id = holder.unwrapKey().map { it.location() }.orElse(null) ?: return@mapNotNull null
-                val key = Potion.getName(Optional.of(holder), "${Items.POTION.descriptionId}.effect.")
+            return level.registryAccess().lookupOrThrow(Registries.POTION).listElements().toList().mapNotNull { holder ->
+                val id = holder.unwrapKey().map { it.identifier() }.orElse(null) ?: return@mapNotNull null
+                val key = "${Items.POTION.descriptionId}.effect.${holder.value().name()}"
                 TargetOption(Component.translatable(key).string, id.toString())
             }
         }
@@ -2261,13 +2270,13 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             for (item in BuiltInRegistries.ITEM) {
                 val id = BuiltInRegistries.ITEM.getKey(item)
                 if (seen.add("i:$id")) {
-                    registry.add(arrayOf(item.description.string, "Objet · $id"))
+                    registry.add(arrayOf(Component.translatable(item.descriptionId).string, "Objet · $id"))
                 }
             }
             registry.addAll(LanguageItemMatcher.potionDictionaryEntries(Minecraft.getInstance()))
             for (type in BuiltInRegistries.ENTITY_TYPE) {
                 val id = BuiltInRegistries.ENTITY_TYPE.getKey(type)
-                if (id != ResourceLocation.fromNamespaceAndPath("minecraft", "player")) {
+                if (id != Identifier.fromNamespaceAndPath("minecraft", "player")) {
                     registry.add(arrayOf(type.description.string, "Entité · $id"))
                 }
             }
@@ -2279,7 +2288,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         private fun inside(mx: Double, my: Double, x: Int, y: Int, w: Int, h: Int): Boolean =
             mx >= x && mx < x + w && my >= y && my < y + h
 
-        private fun panel(context: GuiGraphics, x: Int, y: Int, w: Int, h: Int, fill: Int, border: Int) {
+        private fun panel(context: GuiGraphicsExtractor, x: Int, y: Int, w: Int, h: Int, fill: Int, border: Int) {
             if (w > 1 && h > 1) {
                 context.fill(x, y, x + w, y + h, border)
                 context.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill)

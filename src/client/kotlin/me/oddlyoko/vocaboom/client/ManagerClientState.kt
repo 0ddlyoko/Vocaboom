@@ -93,10 +93,10 @@ internal object ManagerClientState {
     }
 
     private fun <T : Any> collectFamilyTags(registry: Registry<T>, kind: String, result: MutableMap<String, List<String>>) {
-        registry.tags.forEach { pair ->
-            val location = pair.first.location()
+        registry.tags.forEach { tag ->
+            val location = tag.key().location()
             if (location.namespace == Vocaboom.MOD_ID) {
-                val members = rawTagValues(kind, location.path) ?: pair.second.map { registry.getKey(it.value()).toString() }
+                val members = rawTagValues(kind, location.path) ?: tag.map { registry.getKey(it.value()).toString() }
                 result[location.path] = (result[location.path].orEmpty() + members).distinct()
             }
         }

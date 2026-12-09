@@ -13,7 +13,7 @@ import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.world.Container
-import net.minecraft.world.InteractionResultHolder
+import net.minecraft.world.InteractionResult
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
@@ -44,9 +44,9 @@ object BaseScanner {
             val stack = player.getItemInHand(hand)
             if (!world.isClientSide && player is ServerPlayer && isScanner(stack)) {
                 scan(player, true)
-                InteractionResultHolder.success(stack)
+                InteractionResult.SUCCESS
             } else {
-                InteractionResultHolder.pass(stack)
+                InteractionResult.PASS
             }
         }
         ServerTickEvents.END_SERVER_TICK.register(::automaticScan)
@@ -60,7 +60,7 @@ object BaseScanner {
             return false
         }
         val data = stack.get(DataComponents.CUSTOM_DATA)
-        return data?.copyTag()?.getBoolean(MARKER) == true
+        return data?.copyTag()?.getBooleanOr(MARKER, false) == true
     }
 
     private fun automaticScan(server: MinecraftServer) {
@@ -85,14 +85,14 @@ object BaseScanner {
 
     private fun scan(player: ServerPlayer, manual: Boolean) {
         val stack = heldScanner(player) ?: return
-        if (manual && player.cooldowns.isOnCooldown(stack.item)) {
+        if (manual && player.cooldowns.isOnCooldown(stack)) {
             return
         }
         if (manual) {
-            player.cooldowns.addCooldown(stack.item, MANUAL_COOLDOWN_TICKS)
+            player.cooldowns.addCooldown(stack, MANUAL_COOLDOWN_TICKS)
         }
         val result = measure(player)
-        player.displayClientMessage(result.message, true)
+        player.sendOverlayMessage(result.message)
         if (manual) {
             val pitch = 0.8f + minOf(0.8f, result.percentage / 100.0f)
             player.playSound(SoundEvents.AMETHYST_BLOCK_RESONATE, 0.9f, pitch)
@@ -100,7 +100,7 @@ object BaseScanner {
     }
 
     private fun measure(player: ServerPlayer): ScanResult {
-        val world = player.serverLevel()
+        val world = player.level()
         val originChunk = player.chunkPosition()
         val signals = HashMap<ChunkPos, MutableSignal>()
         var loadedChunks = 0
@@ -190,10 +190,10 @@ object BaseScanner {
         val maxZ = (origin.z + CHUNK_RADIUS + 1) shl 4
         val box = AABB(
             minX.toDouble(),
-            world.minBuildHeight.toDouble(),
+            world.minY.toDouble(),
             minZ.toDouble(),
             maxX.toDouble(),
-            world.maxBuildHeight.toDouble(),
+            (world.maxY + 1).toDouble(),
             maxZ.toDouble(),
         )
         for (entity in world.getEntities(player, box) { it is LivingEntity && it !is Player }) {

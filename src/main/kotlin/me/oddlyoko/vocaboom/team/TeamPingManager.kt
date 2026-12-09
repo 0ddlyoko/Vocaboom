@@ -36,25 +36,22 @@ object TeamPingManager {
     }
 
     fun ping(sender: ServerPlayer, requestedType: String?): Boolean =
-        pingAt(sender, requestedType, sender.serverLevel(), sender.blockPosition())
+        pingAt(sender, requestedType, sender.level(), sender.blockPosition())
 
     fun pingAt(sender: ServerPlayer, requestedType: String?, world: ServerLevel, pos: BlockPos): Boolean {
         val team = sender.team
         if (team == null) {
-            sender.displayClientMessage(Component.literal("§c[Equipe] Vous devez appartenir à une équipe."), false)
+            sender.sendSystemMessage(Component.literal("§c[Equipe] Vous devez appartenir à une équipe."))
             return false
         }
         val type = normalize(requestedType)
         if (type == "RASSEMBLEMENT") {
-            sender.displayClientMessage(
-                Component.literal("§c[Equipe] Utilisez /ping rally pour placer un point de ralliement."),
-                false,
-            )
+            sender.sendSystemMessage(Component.literal("§c[Equipe] Utilisez /ping rally pour placer un point de ralliement."))
             return false
         }
         broadcast(team.name, sender.gameProfile.name, type, world, pos, 30)
         TeamClaimManager.notifyTeam(
-            sender.server,
+            sender.level().server,
             team.name,
             "§b[Ping ${label(type)}] §f${sender.gameProfile.name} · ${pos.x}, ${pos.y}, ${pos.z}",
         )
@@ -77,7 +74,7 @@ object TeamPingManager {
     }
 
     fun setRally(teamName: String, sender: String?, world: ServerLevel, pos: BlockPos) {
-        val point = RallyPoint(sender ?: "", world.dimension().location().toString(), pos.x, pos.y, pos.z)
+        val point = RallyPoint(sender ?: "", world.dimension().identifier().toString(), pos.x, pos.y, pos.z)
         RALLIES[teamName] = point
         save(world.server)
         broadcastRally(teamName, point, world.server)
@@ -129,7 +126,7 @@ object TeamPingManager {
         val json = JsonObject()
         json.addProperty("type", type)
         json.addProperty("sender", sender ?: "")
-        json.addProperty("dimension", world.dimension().location().toString())
+        json.addProperty("dimension", world.dimension().identifier().toString())
         json.addProperty("x", pos.x)
         json.addProperty("y", pos.y)
         json.addProperty("z", pos.z)

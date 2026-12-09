@@ -67,7 +67,7 @@ object LoadedChunkPurgeManager {
         offsets.sortBy { it.distanceSquared() }
         for (offset in offsets) {
             for (player in players) {
-                val world = player.serverLevel()
+                val world = player.level()
                 val center = player.chunkPosition()
                 val position = ChunkPos(center.x + offset.x, center.z + offset.z)
                 if (positions.add(ChunkKey(world, position.x, position.z))) {
@@ -97,7 +97,7 @@ object LoadedChunkPurgeManager {
         private var chunkIndex = 0
         private var localX = 0
         private var localZ = 0
-        private var y = chunks.first().world.minBuildHeight
+        private var y = chunks.first().world.minY
 
         fun processTick() {
             var scannedThisTick = 0
@@ -139,10 +139,10 @@ object LoadedChunkPurgeManager {
                 if (localZ >= 16) {
                     localZ = 0
                     y++
-                    if (y >= world.maxBuildHeight) {
+                    if (y > world.maxY) {
                         chunkIndex++
                         if (!finished()) {
-                            y = chunks[chunkIndex].world.minBuildHeight
+                            y = chunks[chunkIndex].world.minY
                         }
                     }
                 }

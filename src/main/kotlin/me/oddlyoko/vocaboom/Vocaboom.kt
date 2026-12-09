@@ -1,5 +1,6 @@
 package me.oddlyoko.vocaboom
 
+import net.minecraft.server.permissions.Permissions
 import me.oddlyoko.vocaboom.config.VocaboomConfig
 import me.oddlyoko.vocaboom.content.ModContent
 import me.oddlyoko.vocaboom.destruction.LoadedChunkPurgeManager
@@ -52,21 +53,21 @@ object Vocaboom : ModInitializer {
         TeamChatManager.initialize()
         BaseScanner.initialize()
         TeamRadio.initialize()
-        PayloadTypeRegistry.playC2S().register(SpokenItemPayload.ID, SpokenItemPayload.CODEC)
-        PayloadTypeRegistry.playC2S().register(ManagerSettingsPayload.ID, ManagerSettingsPayload.CODEC)
-        PayloadTypeRegistry.playS2C().register(ManagerSettingsPayload.ID, ManagerSettingsPayload.CODEC)
-        PayloadTypeRegistry.playC2S().register(MicrophoneStatusPayload.ID, MicrophoneStatusPayload.CODEC)
-        PayloadTypeRegistry.playS2C().register(MicrophoneStatusPayload.ID, MicrophoneStatusPayload.CODEC)
-        PayloadTypeRegistry.playS2C().register(AdminStatePayload.ID, AdminStatePayload.CODEC)
-        PayloadTypeRegistry.playS2C().register(DictionarySyncPayload.ID, DictionarySyncPayload.CODEC)
-        PayloadTypeRegistry.playC2S().register(DictionaryUpdatePayload.ID, DictionaryUpdatePayload.CODEC)
-        PayloadTypeRegistry.playS2C().register(FamiliesSyncPayload.ID, FamiliesSyncPayload.CODEC)
-        PayloadTypeRegistry.playC2S().register(FamiliesUpdatePayload.ID, FamiliesUpdatePayload.CODEC)
-        PayloadTypeRegistry.playS2C().register(TeamStatePayload.ID, TeamStatePayload.CODEC)
-        PayloadTypeRegistry.playC2S().register(TeamActionPayload.ID, TeamActionPayload.CODEC)
-        PayloadTypeRegistry.playC2S().register(TeamChatPayload.ID, TeamChatPayload.CODEC)
-        PayloadTypeRegistry.playS2C().register(TeamChatPayload.ID, TeamChatPayload.CODEC)
-        PayloadTypeRegistry.playS2C().register(TeamPingPayload.ID, TeamPingPayload.CODEC)
+        PayloadTypeRegistry.serverboundPlay().register(SpokenItemPayload.ID, SpokenItemPayload.CODEC)
+        PayloadTypeRegistry.serverboundPlay().register(ManagerSettingsPayload.ID, ManagerSettingsPayload.CODEC)
+        PayloadTypeRegistry.clientboundPlay().register(ManagerSettingsPayload.ID, ManagerSettingsPayload.CODEC)
+        PayloadTypeRegistry.serverboundPlay().register(MicrophoneStatusPayload.ID, MicrophoneStatusPayload.CODEC)
+        PayloadTypeRegistry.clientboundPlay().register(MicrophoneStatusPayload.ID, MicrophoneStatusPayload.CODEC)
+        PayloadTypeRegistry.clientboundPlay().register(AdminStatePayload.ID, AdminStatePayload.CODEC)
+        PayloadTypeRegistry.clientboundPlay().register(DictionarySyncPayload.ID, DictionarySyncPayload.CODEC)
+        PayloadTypeRegistry.serverboundPlay().register(DictionaryUpdatePayload.ID, DictionaryUpdatePayload.CODEC)
+        PayloadTypeRegistry.clientboundPlay().register(FamiliesSyncPayload.ID, FamiliesSyncPayload.CODEC)
+        PayloadTypeRegistry.serverboundPlay().register(FamiliesUpdatePayload.ID, FamiliesUpdatePayload.CODEC)
+        PayloadTypeRegistry.clientboundPlay().register(TeamStatePayload.ID, TeamStatePayload.CODEC)
+        PayloadTypeRegistry.serverboundPlay().register(TeamActionPayload.ID, TeamActionPayload.CODEC)
+        PayloadTypeRegistry.serverboundPlay().register(TeamChatPayload.ID, TeamChatPayload.CODEC)
+        PayloadTypeRegistry.clientboundPlay().register(TeamChatPayload.ID, TeamChatPayload.CODEC)
+        PayloadTypeRegistry.clientboundPlay().register(TeamPingPayload.ID, TeamPingPayload.CODEC)
         ServerPlayNetworking.registerGlobalReceiver(SpokenItemPayload.ID) { payload, context ->
             context.server().execute { SpokenTargets.handle(context.player(), payload) }
         }
@@ -117,27 +118,27 @@ object Vocaboom : ModInitializer {
 
     private fun updateManagerSettings(player: ServerPlayer, payload: ManagerSettingsPayload) {
         if (!canManage(player)) {
-            player.displayClientMessage(Component.literal("§c[Vocaboom] Droits opérateur requis pour modifier les règles serveur."), false)
+            player.sendSystemMessage(Component.literal("§c[Vocaboom] Droits opérateur requis pour modifier les règles serveur."))
             sendSettings(player)
         } else {
             VocaboomConfig.apply(payload)
-            for (target in player.server.playerList.players) {
+            for (target in player.level().server.playerList.players) {
                 sendSettings(target)
             }
-            player.displayClientMessage(Component.literal("§d[Vocaboom] §fRéglages du gestionnaire enregistrés."), false)
+            player.sendSystemMessage(Component.literal("§d[Vocaboom] §fRéglages du gestionnaire enregistrés."))
         }
     }
 
     private fun updateDictionary(player: ServerPlayer, payload: DictionaryUpdatePayload) {
         if (!canManage(player)) {
-            player.displayClientMessage(Component.literal("§c[Vocaboom] Droits opérateur requis pour modifier le dictionnaire."), false)
+            player.sendSystemMessage(Component.literal("§c[Vocaboom] Droits opérateur requis pour modifier le dictionnaire."))
             sendDictionary(player)
         } else {
             val result = ServerDictionary.replaceFromJson(payload.json)
             val prefix = if (result.success) "§d[Vocaboom] §f" else "§c[Vocaboom] "
-            player.displayClientMessage(Component.literal("$prefix${result.message}"), false)
+            player.sendSystemMessage(Component.literal("$prefix${result.message}"))
             if (result.success) {
-                for (target in player.server.playerList.players) {
+                for (target in player.level().server.playerList.players) {
                     sendDictionary(target)
                 }
             } else {
@@ -148,35 +149,35 @@ object Vocaboom : ModInitializer {
 
     private fun updateFamilies(player: ServerPlayer, payload: FamiliesUpdatePayload) {
         if (!canManage(player)) {
-            player.displayClientMessage(Component.literal("§c[Vocaboom] Droits opérateur requis pour modifier les familles."), false)
+            player.sendSystemMessage(Component.literal("§c[Vocaboom] Droits opérateur requis pour modifier les familles."))
             sendFamilies(player)
             return
         }
         val result = ServerFamilies.replaceFromJson(payload.json)
         val prefix = if (result.success) "§d[Vocaboom] §f" else "§c[Vocaboom] "
-        player.displayClientMessage(Component.literal("$prefix${result.message}"), false)
+        player.sendSystemMessage(Component.literal("$prefix${result.message}"))
         if (result.success) {
-            player.server.playerList.players.forEach(::sendFamilies)
+            player.level().server.playerList.players.forEach(::sendFamilies)
         } else {
             sendFamilies(player)
         }
     }
 
     private fun updateTeams(player: ServerPlayer, payload: TeamActionPayload) {
-        val result = TeamManager.apply(player.server, player, payload)
+        val result = TeamManager.apply(player.level().server, player, payload)
         val prefix = if (result.success) "§d[Équipe] §f" else "§c[Équipe] "
-        player.displayClientMessage(Component.literal("$prefix${result.message}"), false)
+        player.sendSystemMessage(Component.literal("$prefix${result.message}"))
         if (result.success) {
-            VocaboomVoiceChatPlugin.syncTeams(player.server)
+            VocaboomVoiceChatPlugin.syncTeams(player.level().server)
             VocaboomVoiceChatPlugin.removeTeamGroup(result.removedTeam)
-            broadcastTeams(player.server)
-            TeamPingManager.syncRallies(player.server)
+            broadcastTeams(player.level().server)
+            TeamPingManager.syncRallies(player.level().server)
         } else {
             sendTeams(player)
         }
     }
 
-    private fun canManage(player: ServerPlayer): Boolean = player.server.isSingleplayer || player.hasPermissions(2)
+    private fun canManage(player: ServerPlayer): Boolean = player.level().server.isSingleplayer || player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)
 
     private fun sendSettings(player: ServerPlayer) {
         if (ServerPlayNetworking.canSend(player, ManagerSettingsPayload.ID)) {
@@ -207,7 +208,7 @@ object Vocaboom : ModInitializer {
 
     private fun sendTeams(player: ServerPlayer) {
         if (ServerPlayNetworking.canSend(player, TeamStatePayload.ID)) {
-            ServerPlayNetworking.send(player, TeamStatePayload(TeamManager.stateJson(player.server, player)))
+            ServerPlayNetworking.send(player, TeamStatePayload(TeamManager.stateJson(player.level().server, player)))
         }
     }
 

@@ -224,10 +224,7 @@ internal class VoiceRecognitionService(
         val channels = format.channels
         captureDescription = "$rate Hz · $bits bits · ${if (channels == 2) "stéréo" else "mono"}"
         client.execute {
-            client.player?.displayClientMessage(
-                Component.literal("§d[Vocaboom] §7Capture : $rate Hz, $bits bits, ${if (channels == 2) "stéréo" else "mono"}."),
-                false,
-            )
+            client.player?.sendSystemMessage(Component.literal("§d[Vocaboom] §7Capture : $rate Hz, $bits bits, ${if (channels == 2) "stéréo" else "mono"}."))
         }
     }
 
@@ -246,7 +243,7 @@ internal class VoiceRecognitionService(
                     if (client.connection != null && ClientPlayNetworking.canSend(SpokenItemPayload.ID)) {
                         ClientPlayNetworking.send(SpokenItemPayload(match.type, id))
                         ManagerClientState.addHistory(text, "${match.alias} → ${match.type}:$id")
-                        client.player?.displayClientMessage(Component.literal("§d[Vocaboom] §7Entendu : « $text »"), true)
+                        client.player?.sendOverlayMessage(Component.literal("§d[Vocaboom] §7Entendu : « $text »"))
                     }
                 }
             }
@@ -257,7 +254,7 @@ internal class VoiceRecognitionService(
         running.set(false)
         captureDescription = "Erreur : $message"
         client.execute {
-            client.player?.displayClientMessage(Component.literal("§c[Vocaboom] $message"), false)
+            client.player?.sendSystemMessage(Component.literal("§c[Vocaboom] $message"))
         }
     }
 

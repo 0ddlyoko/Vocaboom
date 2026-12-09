@@ -1,6 +1,7 @@
 package me.oddlyoko.vocaboom.client
 
 import com.mojang.blaze3d.platform.InputConstants
+import me.oddlyoko.vocaboom.Vocaboom
 import me.oddlyoko.vocaboom.client.audio.AudioDeviceManager
 import me.oddlyoko.vocaboom.client.audio.MicrophonePreferences
 import me.oddlyoko.vocaboom.client.audio.ModelCache
@@ -22,10 +23,10 @@ import me.oddlyoko.vocaboom.network.TeamStatePayload
 import me.oddlyoko.vocaboom.voicechat.VocaboomVoiceChatPlugin
 import net.fabricmc.api.ClientModInitializer
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents
 import net.fabricmc.fabric.api.client.screen.v1.Screens
 import net.minecraft.client.KeyMapping
@@ -34,6 +35,7 @@ import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.screens.PauseScreen
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
+import net.minecraft.resources.Identifier
 
 object VocaboomClient : ClientModInitializer {
     init {
@@ -52,23 +54,24 @@ object VocaboomClient : ClientModInitializer {
         HudPreferences.load()
         AudioDeviceManager.preferNativeSimpleVoiceChatBackend()
         LanguagePackManager.initialize()
-        val toggle = KeyBindingHelper.registerKeyBinding(
-            KeyMapping("key.vocaboom.toggle", InputConstants.Type.KEYSYM, 66, "category.vocaboom"),
+        val category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(Vocaboom.MOD_ID, "main"))
+        val toggle = KeyMappingHelper.registerKeyMapping(
+            KeyMapping("key.vocaboom.toggle", InputConstants.Type.KEYBOARD, 66, category),
         )
-        val manager = KeyBindingHelper.registerKeyBinding(
-            KeyMapping("key.vocaboom.manager", InputConstants.Type.KEYSYM, -1, "category.vocaboom"),
+        val manager = KeyMappingHelper.registerKeyMapping(
+            KeyMapping("key.vocaboom.manager", InputConstants.Type.KEYBOARD, -1, category),
         )
         ScreenEvents.AFTER_INIT.register { client, screen, scaledWidth, _ ->
             if (screen is PauseScreen) {
                 val buttonWidth = 68
-                Screens.getButtons(screen).add(
-                    Button.builder(Component.literal("VOCABOOM")) { client.setScreen(VoiceManagerScreen()) }
+                Screens.getWidgets(screen).add(
+                    Button.builder(Component.literal("VOCABOOM")) { client.gui.setScreen(VoiceManagerScreen()) }
                         .bounds(maxOf(4, scaledWidth - buttonWidth - 6), 6, buttonWidth, 20)
                         .build(),
                 )
             }
         }
-        HudRenderCallback.EVENT.register { context, _ -> TeamBaseHud.render(context) }
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(Vocaboom.MOD_ID, "team_base_hud")) { context, _ -> TeamBaseHud.render(context) }
         ClientPlayNetworking.registerGlobalReceiver(ManagerSettingsPayload.ID) { payload, context ->
             context.client().execute { ManagerClientState.updateSettings(payload) }
         }
@@ -100,17 +103,14 @@ object VocaboomClient : ClientModInitializer {
             reloadVoice(client, true)
             val modelReady = LanguagePackManager.activePacks().isNotEmpty()
             sendMicrophoneStatus()
-            client.player?.displayClientMessage(
-                Component.literal(
+            client.player?.sendSystemMessage(Component.literal(
                     when {
                         MicrophonePreferences.noMicrophone() ->
                             "§7[Vocaboom] Mode sans microphone actif. Modifiez-le dans Échap > VOCABOOM > Audio."
                         modelReady -> "§d[Vocaboom] §fSimple Voice Chat raccordé. Échap > VOCABOOM ouvre le manager."
                         else -> "§6[Vocaboom] Installez au moins une langue dans Échap > VOCABOOM > Audio > Langues."
                     },
-                ),
-                false,
-            )
+                ))
         }
         ClientPlayConnectionEvents.DISCONNECT.register { _, _ ->
             voice?.stop()
@@ -122,10 +122,10 @@ object VocaboomClient : ClientModInitializer {
             ManagerClientState.clearPings()
         }
         ClientTickEvents.END_CLIENT_TICK.register { client ->
-            val screen = client.screen
+            val screen = client.gui.screen()
             if (!MicrophonePreferences.onboardingComplete() && !onboardingShown && screen != null && screen !is LanguageSetupScreen) {
                 onboardingShown = true
-                client.setScreen(LanguageSetupScreen(screen, true))
+                client.gui.setScreen(LanguageSetupScreen(screen, true))
             }
 
             if (!MicrophonePreferences.managerKeyMigrated()) {
@@ -140,7 +140,7 @@ object VocaboomClient : ClientModInitializer {
             }
 
             while (manager.consumeClick()) {
-                client.setScreen(VoiceManagerScreen())
+                client.gui.setScreen(VoiceManagerScreen())
             }
 
             val voiceChatMuted = VocaboomVoiceChatPlugin.isClientMutedOrDisabled()
@@ -238,7 +238,7 @@ object VocaboomClient : ClientModInitializer {
     }
 
     fun openLanguageSetup(parent: Screen) {
-        Minecraft.getInstance().setScreen(LanguageSetupScreen(parent, false))
+        Minecraft.getInstance().gui.setScreen(LanguageSetupScreen(parent, false))
     }
 
     /** Called after a language change or a pack (re)installation: cached models may be stale. */
@@ -290,13 +290,13 @@ object VocaboomClient : ClientModInitializer {
         if (voice.isRunning()) {
             voice.stop()
             if (showChatMessage) {
-                client.player?.displayClientMessage(Component.literal("§7[Vocaboom] Analyse des mots coupée."), false)
+                client.player?.sendSystemMessage(Component.literal("§7[Vocaboom] Analyse des mots coupée."))
             }
         } else {
             MicrophonePreferences.setNoMicrophone(false)
             voice.start()
             if (showChatMessage) {
-                client.player?.displayClientMessage(Component.literal("§d[Vocaboom] Analyse des mots activée."), false)
+                client.player?.sendSystemMessage(Component.literal("§d[Vocaboom] Analyse des mots activée."))
             }
         }
         sendMicrophoneStatus()

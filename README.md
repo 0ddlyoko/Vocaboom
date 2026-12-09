@@ -1,11 +1,11 @@
 # Vocaboom
 
-Mod Fabric pour Minecraft 1.21.1 : dis le nom d'un bloc, d'un objet ou d'une créature, il disparaît.
+Mod Fabric pour Minecraft 26.3 : dis le nom d'un bloc, d'un objet ou d'une créature, il disparaît.
 La reconnaissance vocale tourne sur chaque PC (Vosk, packs de langue téléchargés depuis le menu VOCABOOM).
 
 ## Compiler
 
-Prérequis : un JDK **25 ou plus** pour lancer Gradle (le mod est compilé pour Java 21).
+Prérequis : un JDK **25 ou plus** (Minecraft 26.3 et le mod tournent en Java 25).
 
 ```bash
 ./gradlew build

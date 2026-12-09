@@ -1,5 +1,6 @@
 package me.oddlyoko.vocaboom.team.base
 
+import net.minecraft.server.permissions.Permissions
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonArray
@@ -24,6 +25,7 @@ import net.minecraft.network.chat.Component
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.util.Prediction
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
 import net.minecraft.world.entity.player.Player
@@ -101,7 +103,7 @@ object TeamClaimManager {
         officers(teamName).any { it.equals(player.gameProfile.name, ignoreCase = true) }
 
     fun canManageMembers(teamName: String, player: ServerPlayer): Boolean =
-        player.hasPermissions(2) || isLeader(teamName, player) || isOfficer(teamName, player)
+        player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER) || isLeader(teamName, player) || isOfficer(teamName, player)
 
     fun officers(teamName: String): Set<String> = TEAMS[teamName]?.officers ?: emptySet()
 
@@ -162,7 +164,7 @@ object TeamClaimManager {
     fun upgradeClaim(actor: ServerPlayer, teamName: String): UpgradeResult {
         val current = data(teamName)
         val base = current.base ?: return UpgradeResult(false, "Posez d'abord la bannière de base", 0)
-        if (!actor.hasPermissions(2) && !isLeader(teamName, actor)) {
+        if (!actor.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER) && !isLeader(teamName, actor)) {
             return UpgradeResult(false, "Seul le chef ou un opérateur peut améliorer la base", base.radius)
         }
         if (base.radius >= MAX_CLAIM_RADIUS) {
@@ -175,14 +177,14 @@ object TeamClaimManager {
         }
         val costItem = if (base.radius == MIN_CLAIM_RADIUS) Items.DIAMOND else Items.NETHERITE_INGOT
         val cost = if (base.radius == MIN_CLAIM_RADIUS) 16 else 4
-        if (!actor.hasPermissions(2) && !actor.isCreative && !consume(actor, costItem, cost)) {
+        if (!actor.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER) && !actor.isCreative && !consume(actor, costItem, cost)) {
             val itemName = if (base.radius == MIN_CLAIM_RADIUS) "diamants" else "lingots de netherite"
             return UpgradeResult(false, "Il faut $cost $itemName", base.radius)
         }
         val upgraded = base.copy(radius = nextRadius)
         TEAMS[teamName] = current.copy(base = upgraded)
         save()
-        val baseWorld = world(actor.server, upgraded.dimension)
+        val baseWorld = world(actor.level().server, upgraded.dimension)
         val basePos = BlockPos(upgraded.x, upgraded.y, upgraded.z)
         if (baseWorld != null && baseWorld.isLoaded(basePos)) {
             synchronizeStandardAppearance(baseWorld, basePos, nextRadius)
@@ -190,11 +192,11 @@ object TeamClaimManager {
             BaseUpgradeEffects.start(baseWorld, basePos, nextRadius)
         }
         notifyTeam(
-            actor.server,
+            actor.level().server,
             teamName,
             "§b[Base] §fClaim amélioré : ${claimWidth(nextRadius)}×${claimWidth(nextRadius)} chunks protégés.",
         )
-        Vocaboom.broadcastTeams(actor.server)
+        Vocaboom.broadcastTeams(actor.level().server)
         return UpgradeResult(true, "Base améliorée", nextRadius)
     }
 
@@ -211,12 +213,9 @@ object TeamClaimManager {
 
     private fun giveBaseBanner(player: ServerPlayer, teamName: String) {
         val banner = createBaseStandard(teamName)
-        player.inventory.placeItemBackInInventory(banner)
+        player.inventory.placeItemBackInInventory(banner, Prediction.SERVER_ONLY)
         player.containerMenu.broadcastChanges()
-        player.displayClientMessage(
-            Component.literal("§b[Base] §fÉtendard 3D reçu : posez-le pour réclamer 3×3 chunks."),
-            false,
-        )
+        player.sendSystemMessage(Component.literal("§b[Base] §fÉtendard 3D reçu : posez-le pour réclamer 3×3 chunks."))
     }
 
     private fun createBaseStandard(teamName: String): ItemStack {
@@ -237,7 +236,7 @@ object TeamClaimManager {
             return false
         }
         val data = stack.get(DataComponents.CUSTOM_DATA)
-        return data?.copyTag()?.getBoolean(BANNER_MARKER) == true
+        return data?.copyTag()?.getBooleanOr(BANNER_MARKER, false) == true
     }
 
     private fun onUseBlock(rawPlayer: Player, world: Level, hand: InteractionHand, hit: BlockHitResult): InteractionResult {
@@ -289,7 +288,7 @@ object TeamClaimManager {
             return InteractionResult.PASS
         }
         val dimension = dimension(world)
-        val center = ChunkPos(target)
+        val center = ChunkPos.containing(target)
         val overlap = overlappingTeam(teamName, dimension, center.x, center.z, MIN_CLAIM_RADIUS)
         if (overlap.isNotEmpty()) {
             deny(player, "Claim trop proche de l'équipe « $overlap »")
@@ -331,7 +330,7 @@ object TeamClaimManager {
         if (world != null && data.base == null && data.leaderUuid == leaderUuid.toString() &&
             isClaimStandard(world.getBlockState(target))
         ) {
-            val chunk = ChunkPos(target)
+            val chunk = ChunkPos.containing(target)
             val claim = BaseClaim(dimension, target.x, target.y, target.z, chunk.x, chunk.z, MIN_CLAIM_RADIUS)
             TEAMS[teamName] = data.copy(base = claim)
             synchronizeStandardAppearance(world, target, MIN_CLAIM_RADIUS)
@@ -364,7 +363,7 @@ object TeamClaimManager {
     private fun detectIntruders(server: MinecraftServer) {
         val now = System.currentTimeMillis()
         for (intruder in server.playerList.players) {
-            val claim = claimAt(intruder.serverLevel(), intruder.blockPosition()) ?: continue
+            val claim = claimAt(intruder.level(), intruder.blockPosition()) ?: continue
             val own = intruder.team
             if (own == null || own.name != claim.key) {
                 val cooldownKey = "${claim.key}:${intruder.uuid}"
@@ -379,7 +378,7 @@ object TeamClaimManager {
                         claim.key,
                         intruder.gameProfile.name,
                         "INTRUSION",
-                        intruder.serverLevel(),
+                        intruder.level(),
                         intruder.blockPosition(),
                         30,
                     )
@@ -396,7 +395,7 @@ object TeamClaimManager {
             deny(player, "Vous ne pouvez pas casser dans ce claim ennemi")
             return false
         }
-        if (isBasePosition(claim.value.base, world, pos) && !player.hasPermissions(2) && !isLeader(claim.key, player)) {
+        if (isBasePosition(claim.value.base, world, pos) && !player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER) && !isLeader(claim.key, player)) {
             deny(player, "Seul le chef peut retirer la bannière de base")
             return false
         }
@@ -420,7 +419,7 @@ object TeamClaimManager {
             return
         }
         if (brokenState.`is`(ModContent.CLAIM_STANDARD_BLOCK) && rawPlayer is ServerPlayer) {
-            rawPlayer.inventory.placeItemBackInInventory(createBaseStandard(removed))
+            rawPlayer.inventory.placeItemBackInInventory(createBaseStandard(removed), Prediction.SERVER_ONLY)
             rawPlayer.containerMenu.broadcastChanges()
         }
         save()
@@ -429,7 +428,7 @@ object TeamClaimManager {
     }
 
     private fun canModify(player: ServerPlayer, world: Level, pos: BlockPos): Boolean {
-        if (player.hasPermissions(2)) {
+        if (player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
             return true
         }
         val claim = claimAt(world, pos) ?: return true
@@ -439,7 +438,7 @@ object TeamClaimManager {
 
     private fun claimAt(world: Level, pos: BlockPos): Map.Entry<String, TeamData>? {
         val dimension = dimension(world)
-        val chunk = ChunkPos(pos)
+        val chunk = ChunkPos.containing(pos)
         return TEAMS.entries.firstOrNull { (teamName, data) ->
             val base = data.base
             base != null &&
@@ -463,7 +462,7 @@ object TeamClaimManager {
     private fun isBasePosition(base: BaseClaim?, world: Level, pos: BlockPos): Boolean =
         base != null && base.dimension == dimension(world) && base.x == pos.x && base.y == pos.y && base.z == pos.z
 
-    private fun dimension(world: Level): String = world.dimension().location().toString()
+    private fun dimension(world: Level): String = world.dimension().identifier().toString()
 
     private fun isClaimStandard(state: BlockState): Boolean =
         state.`is`(ModContent.CLAIM_STANDARD_BLOCK) || state.block is AbstractBannerBlock
@@ -486,13 +485,13 @@ object TeamClaimManager {
         server.allLevels.firstOrNull { dimension(it) == dimension }
 
     private fun deny(player: ServerPlayer, reason: String) {
-        player.displayClientMessage(Component.literal("§c[Claim] §f$reason."), true)
+        player.sendOverlayMessage(Component.literal("§c[Claim] §f$reason."))
     }
 
     fun notifyTeam(server: MinecraftServer, teamName: String, message: String) {
         val team = server.scoreboard.getPlayerTeam(teamName) ?: return
         for (member in team.players) {
-            server.playerList.getPlayerByName(member)?.displayClientMessage(Component.literal(message), false)
+            server.playerList.getPlayerByName(member)?.sendSystemMessage(Component.literal(message))
         }
     }
 

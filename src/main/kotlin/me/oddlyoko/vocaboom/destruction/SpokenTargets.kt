@@ -13,12 +13,12 @@ import me.oddlyoko.vocaboom.network.SpokenItemPayload
 import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.core.registries.Registries
-import net.minecraft.resources.ResourceLocation
+import net.minecraft.resources.Identifier
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.tags.TagKey
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.MobCategory
-import net.minecraft.world.entity.MobSpawnType
+import net.minecraft.world.entity.EntitySpawnReason
 import net.minecraft.world.entity.item.ItemEntity
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
@@ -36,7 +36,7 @@ object SpokenTargets {
 
     /** Resolves what the speaker named and removes it according to the server rules. */
     fun handle(player: ServerPlayer, payload: SpokenItemPayload) {
-        val id = ResourceLocation.tryParse(payload.targetId) ?: return
+        val id = Identifier.tryParse(payload.targetId) ?: return
         when (payload.targetType) {
             "entity" -> handleSpokenEntity(player, id)
             "potion" -> handleSpokenPotion(player, id)
@@ -57,48 +57,48 @@ object SpokenTargets {
                             BuiltInRegistries.ITEM.getTagOrEmpty(TagKey.create(Registries.ITEM, id)).map { it.value() }
                     }
                 } else if (payload.targetType == "item" && BuiltInRegistries.ITEM.containsKey(id)) {
-                    val item = BuiltInRegistries.ITEM.get(id)
+                    val item = BuiltInRegistries.ITEM.getValue(id)
                     targetItems = VariantFamilies.expand(item)
                     targetBlocks = VariantFamilies.blocksForItems(targetItems)
                 } else {
                     if (payload.targetType != "block" || !BuiltInRegistries.BLOCK.containsKey(id)) {
                         return
                     }
-                    targetBlocks = VariantFamilies.expand(BuiltInRegistries.BLOCK.get(id))
+                    targetBlocks = VariantFamilies.expand(BuiltInRegistries.BLOCK.getValue(id))
                     targetItems = VariantFamilies.itemsForBlocks(targetBlocks)
                 }
                 removeInventoriesAndGroundItems(player, targetItems)
                 if (targetBlocks.isNotEmpty() && VocaboomConfig.enabled(BLOCKS)) {
-                    LoadedChunkPurgeManager.schedule(player.server, player, targetBlocks, VocaboomConfig.chunkRadius(), VocaboomConfig.enabled(ALL_PLAYERS))
+                    LoadedChunkPurgeManager.schedule(player.level().server, player, targetBlocks, VocaboomConfig.chunkRadius(), VocaboomConfig.enabled(ALL_PLAYERS))
                 }
             }
         }
     }
 
-    private fun handleSpokenEntity(player: ServerPlayer, id: ResourceLocation) {
-        if (!BuiltInRegistries.ENTITY_TYPE.containsKey(id) || id == ResourceLocation.fromNamespaceAndPath("minecraft", "player")) {
+    private fun handleSpokenEntity(player: ServerPlayer, id: Identifier) {
+        if (!BuiltInRegistries.ENTITY_TYPE.containsKey(id) || id == Identifier.fromNamespaceAndPath("minecraft", "player")) {
             return
         }
-        val type = BuiltInRegistries.ENTITY_TYPE.get(id)
-        val world = player.serverLevel()
+        val type = BuiltInRegistries.ENTITY_TYPE.getValue(id)
+        val world = player.level()
         val entityRadius = VocaboomConfig.entityRadius()
         if (type.category == MobCategory.MONSTER) {
             if (VocaboomConfig.enabled(HOSTILE_ENTITIES)) {
                 val hostileRadiusSquared = (HOSTILE_TRIGGER_RADIUS * HOSTILE_TRIGGER_RADIUS).toDouble()
-                val nearbyHostiles = world.getEntities(EntityTypeTest.forClass(Entity::class.java)) { entity ->
+                val nearbyHostiles = world.getEntities(EntityTypeTest.forClass(Entity::class.java)) { entity: Entity ->
                     entity.type == type && entity.isAlive && entity.distanceToSqr(player) <= hostileRadiusSquared
                 }
                 if (nearbyHostiles.isNotEmpty()) {
                     val anchor = nearbyHostiles.minBy { it.distanceToSqr(player) }
                     repeat(VocaboomConfig.hostileSpawnCount()) {
                         val position = anchor.blockPosition().offset(player.random.nextInt(5) - 2, 0, player.random.nextInt(5) - 2)
-                        type.spawn(world, position, MobSpawnType.TRIGGERED)
+                        type.spawn(world, position, EntitySpawnReason.TRIGGERED)
                     }
                 }
             }
         } else if (VocaboomConfig.enabled(PASSIVE_ENTITIES)) {
             val radiusSquared = (entityRadius * entityRadius).toDouble()
-            val entities = world.getEntities(EntityTypeTest.forClass(Entity::class.java)) { entity ->
+            val entities = world.getEntities(EntityTypeTest.forClass(Entity::class.java)) { entity: Entity ->
                 entity.type == type && entity.isAlive && entity.distanceToSqr(player) <= radiusSquared
             }
             for (entity in entities) {
@@ -107,16 +107,16 @@ object SpokenTargets {
         }
     }
 
-    private fun handleSpokenPotion(player: ServerPlayer, requestedId: ResourceLocation) {
+    private fun handleSpokenPotion(player: ServerPlayer, requestedId: Identifier) {
         val familyId = VariantFamilies.potionFamilyId(requestedId)
-        val potionRegistry = player.server.registryAccess().registryOrThrow(Registries.POTION)
-        if (potionRegistry.getHolder(familyId).isEmpty) {
+        val potionRegistry = player.level().server.registryAccess().lookupOrThrow(Registries.POTION)
+        if (potionRegistry.get(familyId).isEmpty) {
             return
         }
         removeMatchingStacks(player) { stack ->
             val contents = stack.get(DataComponents.POTION_CONTENTS)
             contents != null && contents.potion().isPresent &&
-                contents.potion().get().unwrapKey().map { key -> VariantFamilies.potionFamilyId(key.location()) == familyId }.orElse(false)
+                contents.potion().get().unwrapKey().map { key -> VariantFamilies.potionFamilyId(key.identifier()) == familyId }.orElse(false)
         }
     }
 
@@ -131,7 +131,7 @@ object SpokenTargets {
 
     /** The speaker only, or every online player when the "all players" rule is on. */
     private fun affectedPlayers(initiator: ServerPlayer): List<ServerPlayer> =
-        if (VocaboomConfig.enabled(ALL_PLAYERS)) initiator.server.playerList.players else listOf(initiator)
+        if (VocaboomConfig.enabled(ALL_PLAYERS)) initiator.level().server.playerList.players else listOf(initiator)
 
     /**
      * Clears matching stacks from the affected inventories and discards matching ground items: in every dimension
@@ -156,15 +156,15 @@ object SpokenTargets {
             return
         }
         if (VocaboomConfig.enabled(ALL_PLAYERS)) {
-            for (world in initiator.server.allLevels) {
-                for (entity in world.getEntities(EntityTypeTest.forClass(ItemEntity::class.java)) { matches(it.item) }) {
+            for (world in initiator.level().server.allLevels) {
+                for (entity in world.getEntities(EntityTypeTest.forClass(ItemEntity::class.java)) { entity: ItemEntity -> matches(entity.item) }) {
                     entity.discard()
                 }
             }
         } else {
             val radiusSquared = VocaboomConfig.entityRadius().let { (it * it).toDouble() }
-            val nearby = initiator.serverLevel().getEntities(EntityTypeTest.forClass(ItemEntity::class.java)) {
-                matches(it.item) && it.distanceToSqr(initiator) <= radiusSquared
+            val nearby = initiator.level().getEntities(EntityTypeTest.forClass(ItemEntity::class.java)) { entity: ItemEntity ->
+                matches(entity.item) && entity.distanceToSqr(initiator) <= radiusSquared
             }
             for (entity in nearby) {
                 entity.discard()

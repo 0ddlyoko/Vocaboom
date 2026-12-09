@@ -1,26 +1,27 @@
 package me.oddlyoko.vocaboom.team.base
 
 import net.minecraft.core.BlockPos
+import net.minecraft.core.particles.ColorParticleOption
 import net.minecraft.core.particles.DustParticleOptions
 import net.minecraft.core.particles.ParticleTypes
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.sounds.SoundSource
-import org.joml.Vector3f
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
 internal object BaseUpgradeEffects {
     private const val DURATION_TICKS = 58
-    private val CYAN_DUST = DustParticleOptions(Vector3f(0.12f, 0.88f, 1.0f), 1.15f)
-    private val PURPLE_DUST = DustParticleOptions(Vector3f(0.58f, 0.22f, 1.0f), 1.25f)
+    private const val WHITE = 0xFFFFFFFF.toInt()
+    private val CYAN_DUST = DustParticleOptions(0x1FE0FF, 1.15f)
+    private val PURPLE_DUST = DustParticleOptions(0x9438FF, 1.25f)
     private val ACTIVE = ArrayList<Animation>()
 
     fun start(world: ServerLevel, pos: BlockPos, radius: Int) {
-        ACTIVE.removeIf { it.dimension == world.dimension().location().toString() && it.pos == pos }
-        ACTIVE.add(Animation(world.dimension().location().toString(), pos.immutable(), radius))
+        ACTIVE.removeIf { it.dimension == world.dimension().identifier().toString() && it.pos == pos }
+        ACTIVE.add(Animation(world.dimension().identifier().toString(), pos.immutable(), radius))
         world.playSound(null, pos, SoundEvents.RESPAWN_ANCHOR_CHARGE, SoundSource.BLOCKS, 1.35f, if (radius >= 3) 0.78f else 0.92f)
         world.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.1f, if (radius >= 3) 0.82f else 0.95f)
     }
@@ -106,7 +107,7 @@ internal object BaseUpgradeEffects {
                     if (animation.radius >= 3) 0.72f else 0.9f,
                 )
                 world.playSound(null, animation.pos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.BLOCKS, 0.9f, 1.0f)
-                world.sendParticles(ParticleTypes.FLASH, centerX, centerY + 1.9, centerZ, 2, 0.25, 0.35, 0.25, 0.0)
+                world.sendParticles(ColorParticleOption.create(ParticleTypes.FLASH, WHITE), centerX, centerY + 1.9, centerZ, 2, 0.25, 0.35, 0.25, 0.0)
                 world.sendParticles(
                     ParticleTypes.TOTEM_OF_UNDYING,
                     centerX,
@@ -124,7 +125,7 @@ internal object BaseUpgradeEffects {
     }
 
     private fun findWorld(server: MinecraftServer, dimension: String): ServerLevel? =
-        server.allLevels.firstOrNull { it.dimension().location().toString() == dimension }
+        server.allLevels.firstOrNull { it.dimension().identifier().toString() == dimension }
 
     private class Animation(val dimension: String, val pos: BlockPos, val radius: Int) {
         var age = 0

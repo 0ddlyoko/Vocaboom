@@ -5,13 +5,13 @@ import net.minecraft.network.RegistryFriendlyByteBuf
 import net.minecraft.network.codec.ByteBufCodecs
 import net.minecraft.network.codec.StreamCodec
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload
-import net.minecraft.resources.ResourceLocation
+import net.minecraft.resources.Identifier
 
 data class TeamPingPayload(val json: String) : CustomPacketPayload {
     override fun type(): CustomPacketPayload.Type<out CustomPacketPayload> = ID
 
     companion object {
-        val ID = CustomPacketPayload.Type<TeamPingPayload>(ResourceLocation.fromNamespaceAndPath(Vocaboom.MOD_ID, "team_ping"))
+        val ID = CustomPacketPayload.Type<TeamPingPayload>(Identifier.fromNamespaceAndPath(Vocaboom.MOD_ID, "team_ping"))
         val CODEC: StreamCodec<RegistryFriendlyByteBuf, TeamPingPayload> =
             StreamCodec.composite(ByteBufCodecs.STRING_UTF8, TeamPingPayload::json, ::TeamPingPayload)
     }

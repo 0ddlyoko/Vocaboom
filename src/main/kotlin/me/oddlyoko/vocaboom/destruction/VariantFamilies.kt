@@ -1,7 +1,7 @@
 package me.oddlyoko.vocaboom.destruction
 
 import net.minecraft.core.registries.BuiltInRegistries
-import net.minecraft.resources.ResourceLocation
+import net.minecraft.resources.Identifier
 import net.minecraft.world.item.BlockItem
 import net.minecraft.world.item.Item
 import net.minecraft.world.level.block.Block
@@ -89,7 +89,7 @@ object VariantFamilies {
         return result
     }
 
-    fun familyKey(id: ResourceLocation): String? {
+    fun familyKey(id: Identifier): String? {
         if (id.namespace != "minecraft") {
             return null
         }
@@ -162,8 +162,8 @@ object VariantFamilies {
         }
     }
 
-    fun potionFamilyId(id: ResourceLocation): ResourceLocation =
-        ResourceLocation.fromNamespaceAndPath(id.namespace, id.path.removePrefix("long_").removePrefix("strong_"))
+    fun potionFamilyId(id: Identifier): Identifier =
+        Identifier.fromNamespaceAndPath(id.namespace, id.path.removePrefix("long_").removePrefix("strong_"))
 
     private fun isFlower(path: String): Boolean =
         path.endsWith("_tulip") || path in setOf(

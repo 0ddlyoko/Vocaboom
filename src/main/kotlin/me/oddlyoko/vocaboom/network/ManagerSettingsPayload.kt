@@ -5,7 +5,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf
 import net.minecraft.network.codec.ByteBufCodecs
 import net.minecraft.network.codec.StreamCodec
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload
-import net.minecraft.resources.ResourceLocation
+import net.minecraft.resources.Identifier
 
 data class ManagerSettingsPayload(
     val entityRadius: Int,
@@ -27,7 +27,7 @@ data class ManagerSettingsPayload(
         const val ALL_PLAYERS = 64
         const val ALL_FLAGS = 127
         const val DEFAULT_FLAGS = ALL_FLAGS and ALL_PLAYERS.inv()
-        val ID = CustomPacketPayload.Type<ManagerSettingsPayload>(ResourceLocation.fromNamespaceAndPath(Vocaboom.MOD_ID, "manager_settings"))
+        val ID = CustomPacketPayload.Type<ManagerSettingsPayload>(Identifier.fromNamespaceAndPath(Vocaboom.MOD_ID, "manager_settings"))
         val CODEC: StreamCodec<RegistryFriendlyByteBuf, ManagerSettingsPayload> =
             StreamCodec.composite(
                 ByteBufCodecs.INT, ManagerSettingsPayload::entityRadius,

@@ -6,7 +6,7 @@ import net.minecraft.core.Registry
 import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.ResourceKey
-import net.minecraft.resources.ResourceLocation
+import net.minecraft.resources.Identifier
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.item.DyeColor
@@ -22,7 +22,7 @@ internal object BaseBannerVisuals {
     private val CROWN = id("claim_crown")
 
     fun apply(banner: ItemStack, server: MinecraftServer, radius: Int) {
-        val patterns = server.registryAccess().registryOrThrow(Registries.BANNER_PATTERN)
+        val patterns = server.registryAccess().lookupOrThrow(Registries.BANNER_PATTERN)
         val layers = ArrayList<BannerPatternLayers.Layer>()
         layers.add(layer(patterns, CORE, DyeColor.CYAN))
         if (radius >= 2) {
@@ -36,19 +36,19 @@ internal object BaseBannerVisuals {
 
     fun applyToPlacedBanner(world: ServerLevel, pos: BlockPos, radius: Int) {
         val bannerEntity = world.getBlockEntity(pos) as? BannerBlockEntity ?: return
-        val appearance = ItemStack(Items.BLACK_BANNER)
+        val appearance = ItemStack(Items.BANNER.black())
         apply(appearance, world.server, radius)
-        bannerEntity.fromItem(appearance, DyeColor.BLACK)
+        bannerEntity.applyComponentsFromItemStack(appearance)
         bannerEntity.setChanged()
         val state = world.getBlockState(pos)
         world.sendBlockUpdated(pos, state, state, 3)
     }
 
-    private fun layer(patterns: Registry<BannerPattern>, id: ResourceLocation, color: DyeColor): BannerPatternLayers.Layer {
+    private fun layer(patterns: Registry<BannerPattern>, id: Identifier, color: DyeColor): BannerPatternLayers.Layer {
         val key = ResourceKey.create(Registries.BANNER_PATTERN, id)
-        val entry = patterns.getHolderOrThrow(key)
+        val entry = patterns.getOrThrow(key)
         return BannerPatternLayers.Layer(entry, color)
     }
 
-    private fun id(path: String): ResourceLocation = ResourceLocation.fromNamespaceAndPath(Vocaboom.MOD_ID, path)
+    private fun id(path: String): Identifier = Identifier.fromNamespaceAndPath(Vocaboom.MOD_ID, path)
 }

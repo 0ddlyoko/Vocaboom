@@ -1,7 +1,7 @@
 {
   "key.vocaboom.toggle": "Toggle voice recognition",
   "key.vocaboom.manager": "Open Vocaboom manager",
-  "category.vocaboom": "Vocaboom",
+  "key.category.vocaboom.main": "Vocaboom",
   "block.vocaboom.banner.claim_core": "Territory pulse",
   "block.vocaboom.banner.claim_guard": "Territory shield",
   "block.vocaboom.banner.claim_crown": "Territory ascension",

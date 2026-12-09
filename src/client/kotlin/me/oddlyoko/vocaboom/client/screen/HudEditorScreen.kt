@@ -2,8 +2,10 @@ package me.oddlyoko.vocaboom.client.screen
 
 import me.oddlyoko.vocaboom.client.hud.HudPreferences
 import me.oddlyoko.vocaboom.client.hud.TeamBaseHud
-import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
+import net.minecraft.client.input.KeyEvent
+import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.network.chat.Component
 import kotlin.math.max
 import kotlin.math.min
@@ -17,10 +19,10 @@ internal class HudEditorScreen(private val parent: Screen) : Screen(Component.li
 
     override fun isPauseScreen(): Boolean = false
 
-    override fun renderBlurredBackground(delta: Float) {}
+    override fun extractBlurredBackground(context: GuiGraphicsExtractor) {}
 
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
-        super.render(context, mouseX, mouseY, delta)
+    override fun extractRenderState(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
+        super.extractRenderState(context, mouseX, mouseY, delta)
         if (grid) {
             drawGrid(context)
         }
@@ -31,7 +33,7 @@ internal class HudEditorScreen(private val parent: Screen) : Screen(Component.li
         drawBottomBar(context, mouseX, mouseY)
     }
 
-    private fun drawGrid(context: GuiGraphics) {
+    private fun drawGrid(context: GuiGraphicsExtractor) {
         val gridColor = 406801767
         val strongColor = 809454951
         val bottom = height - bottomHeight()
@@ -49,16 +51,16 @@ internal class HudEditorScreen(private val parent: Screen) : Screen(Component.li
         }
     }
 
-    private fun drawTopBar(context: GuiGraphics, mouseX: Int, mouseY: Int) {
+    private fun drawTopBar(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
         context.fill(0, 0, width, 34, BAR)
         context.fill(0, 33, width, 34, PURPLE)
-        context.drawString(font, "ÉDITEUR HUD", 10, 7, WHITE)
-        context.drawString(font, "Glissez un élément · molette = taille · clic droit = afficher/masquer", 10, 20, MUTED)
+        context.text(font, "ÉDITEUR HUD", 10, 7, WHITE)
+        context.text(font, "Glissez un élément · molette = taille · clic droit = afficher/masquer", 10, 20, MUTED)
         drawButton(context, max(6, width - 166), 7, 76, 20, if (grid) "GRILLE ON" else "GRILLE OFF", mouseX, mouseY, CYAN)
         drawButton(context, max(86, width - 84), 7, 76, 20, "TERMINÉ", mouseX, mouseY, PURPLE)
     }
 
-    private fun drawBottomBar(context: GuiGraphics, mouseX: Int, mouseY: Int) {
+    private fun drawBottomBar(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
         val layout = bottomLayout()
         context.fill(0, layout.y, width, height, BAR)
         context.fill(0, layout.y, width, layout.y + 1, PURPLE)
@@ -73,7 +75,7 @@ internal class HudEditorScreen(private val parent: Screen) : Screen(Component.li
         val controlsX = layout.controlsX
         val controlsY = layout.controlsY
         drawButton(context, controlsX, controlsY, 42, 22, "−", mouseX, mouseY, CYAN)
-        context.drawCenteredString(font, "${Math.round(setting.scale * 100.0f)}%", controlsX + 69, controlsY + 7, WHITE)
+        context.centeredText(font, "${Math.round(setting.scale * 100.0f)}%", controlsX + 69, controlsY + 7, WHITE)
         drawButton(context, controlsX + 96, controlsY, 42, 22, "+", mouseX, mouseY, CYAN)
         drawButton(
             context, controlsX + 143, controlsY, 76, 22, if (setting.visible) "VISIBLE" else "MASQUÉ",
@@ -82,14 +84,17 @@ internal class HudEditorScreen(private val parent: Screen) : Screen(Component.li
         drawButton(context, controlsX + 224, controlsY, 69, 22, "RESET", mouseX, mouseY, PURPLE)
     }
 
-    private fun drawButton(context: GuiGraphics, x: Int, y: Int, w: Int, h: Int, label: String, mouseX: Int, mouseY: Int, accent: Int) {
+    private fun drawButton(context: GuiGraphicsExtractor, x: Int, y: Int, w: Int, h: Int, label: String, mouseX: Int, mouseY: Int, accent: Int) {
         val hover = inside(mouseX.toDouble(), mouseY.toDouble(), x, y, w, h)
         context.fill(x, y, x + w, y + h, if (hover) SURFACE else -1206905050)
         context.fill(x, y + h - 1, x + w, y + h, if (hover) accent else BORDER)
-        context.drawCenteredString(font, trim(label, w - 6), x + w / 2, y + max(6, (h - 8) / 2), if (hover) accent else WHITE)
+        context.centeredText(font, trim(label, w - 6), x + w / 2, y + max(6, (h - 8) / 2), if (hover) accent else WHITE)
     }
 
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseClicked(event: MouseButtonEvent, doubleClick: Boolean): Boolean {
+        val mouseX = event.x()
+        val mouseY = event.y()
+        val button = event.button()
         if (inside(mouseX, mouseY, max(6, width - 166), 7, 76, 20)) {
             if (button == 0) {
                 grid = !grid
@@ -154,27 +159,27 @@ internal class HudEditorScreen(private val parent: Screen) : Screen(Component.li
                 return true
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button)
+        return super.mouseClicked(event, doubleClick)
     }
 
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
+    override fun mouseDragged(event: MouseButtonEvent, deltaX: Double, deltaY: Double): Boolean {
         val element = dragging
-        if (button == 0 && element != null) {
-            val x = ((mouseX - dragOffsetX) / max(1.0, width.toDouble())).toFloat()
-            val y = ((mouseY - dragOffsetY) / max(1.0, height.toDouble())).toFloat()
+        if (event.button() == 0 && element != null) {
+            val x = ((event.x() - dragOffsetX) / max(1.0, width.toDouble())).toFloat()
+            val y = ((event.y() - dragOffsetY) / max(1.0, height.toDouble())).toFloat()
             HudPreferences.setPosition(element, x, y)
             return true
         }
-        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+        return super.mouseDragged(event, deltaX, deltaY)
     }
 
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        if (button == 0 && dragging != null) {
+    override fun mouseReleased(event: MouseButtonEvent): Boolean {
+        if (event.button() == 0 && dragging != null) {
             dragging = null
             HudPreferences.save()
             return true
         }
-        return super.mouseReleased(mouseX, mouseY, button)
+        return super.mouseReleased(event)
     }
 
     override fun mouseScrolled(mouseX: Double, mouseY: Double, horizontalAmount: Double, verticalAmount: Double): Boolean {
@@ -185,7 +190,8 @@ internal class HudEditorScreen(private val parent: Screen) : Screen(Component.li
         return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount)
     }
 
-    override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
+    override fun keyPressed(event: KeyEvent): Boolean {
+        val keyCode = event.key()
         if (keyCode == 82) {
             HudPreferences.reset(selected)
             return true
@@ -194,10 +200,10 @@ internal class HudEditorScreen(private val parent: Screen) : Screen(Component.li
             toggleSelected()
             return true
         }
-        val step = if ((modifiers and 1) != 0) 0.001f else 0.005f
+        val step = if ((event.modifiers() and 1) != 0) 0.001f else 0.005f
         val setting = HudPreferences.get(selected)
         if (keyCode != 263 && keyCode != 262 && keyCode != 265 && keyCode != 264) {
-            return super.keyPressed(keyCode, scanCode, modifiers)
+            return super.keyPressed(event)
         }
         val x = setting.x + when (keyCode) {
             263 -> -step
@@ -216,7 +222,7 @@ internal class HudEditorScreen(private val parent: Screen) : Screen(Component.li
 
     override fun onClose() {
         HudPreferences.save()
-        minecraft?.setScreen(parent)
+        minecraft.gui.setScreen(parent)
     }
 
     private fun adjustScale(amount: Float) {

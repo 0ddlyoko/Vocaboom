@@ -1,5 +1,6 @@
 package me.oddlyoko.vocaboom.team
 
+import net.minecraft.server.permissions.Permissions
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonArray
@@ -8,6 +9,7 @@ import me.oddlyoko.vocaboom.network.TeamActionPayload
 import me.oddlyoko.vocaboom.team.base.TeamClaimManager
 import net.minecraft.network.chat.Component
 import net.minecraft.server.MinecraftServer
+import net.minecraft.server.permissions.LevelBasedPermissionSet
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.scores.PlayerTeam
 
@@ -113,7 +115,7 @@ object TeamManager {
 
     private fun invite(server: MinecraftServer, actor: ServerPlayer, requestedTeam: String, targetName: String): ActionResult {
         var team = actor.team
-        if (actor.hasPermissions(2) && requestedTeam.isNotBlank()) {
+        if (actor.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER) && requestedTeam.isNotBlank()) {
             team = requireTeam(server, requestedTeam)
         }
         if (team == null) {
@@ -128,12 +130,9 @@ object TeamManager {
         }
         INVITATIONS[target.gameProfile.name.lowercase()] =
             Invitation(team.name, actor.gameProfile.name, System.currentTimeMillis() + INVITATION_LIFETIME_MS)
-        target.displayClientMessage(
-            Component.literal(
+        target.sendSystemMessage(Component.literal(
                 "§b[Equipe] §f${actor.gameProfile.name} vous invite dans §d${team.name}§f. Ouvrez Echap > VOCABOOM > Equipes.",
-            ),
-            false,
-        )
+            ))
         return ActionResult(true, "Invitation envoyee a ${target.gameProfile.name}", "")
     }
 
@@ -164,13 +163,13 @@ object TeamManager {
 
     private fun officer(server: MinecraftServer, actor: ServerPlayer, requestedTeam: String, playerName: String): ActionResult {
         var team = actor.team
-        if (actor.hasPermissions(2) && requestedTeam.isNotBlank()) {
+        if (actor.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER) && requestedTeam.isNotBlank()) {
             team = requireTeam(server, requestedTeam)
         }
         if (team == null) {
             throw IllegalArgumentException("Equipe introuvable")
         }
-        if (!actor.hasPermissions(2) && !TeamClaimManager.isLeader(team.name, actor)) {
+        if (!actor.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER) && !TeamClaimManager.isLeader(team.name, actor)) {
             throw IllegalArgumentException("Seul le chef ou un operateur gere les officiers")
         }
         val required = require(playerName, "Selectionnez un membre")
@@ -203,20 +202,20 @@ object TeamManager {
     }
 
     private fun resolveTeam(actor: ServerPlayer, requestedTeam: String?): String {
-        if (actor.hasPermissions(2) && !requestedTeam.isNullOrBlank()) {
+        if (actor.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER) && !requestedTeam.isNullOrBlank()) {
             return requestedTeam
         }
         return actor.team?.name ?: throw IllegalArgumentException("Vous devez appartenir a une equipe")
     }
 
     private fun requireOperator(server: MinecraftServer, actor: ServerPlayer) {
-        if (!server.isSingleplayer && !actor.hasPermissions(2)) {
+        if (!server.isSingleplayer && !actor.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
             throw IllegalArgumentException("Droits operateur requis")
         }
     }
 
     private fun run(server: MinecraftServer, command: String): Int {
-        val changed = server.commands.dispatcher.execute(command, server.createCommandSourceStack().withPermission(4))
+        val changed = server.commands.dispatcher.execute(command, server.createCommandSourceStack().withPermission(LevelBasedPermissionSet.OWNER))
         if (changed <= 0) {
             throw IllegalArgumentException("Aucune equipe ou joueur n'a ete modifie")
         }
@@ -272,7 +271,7 @@ object TeamManager {
                 val online = server.playerList.getPlayerByName(member) ?: continue
                 val position = JsonObject()
                 position.addProperty("name", member)
-                position.addProperty("dimension", online.serverLevel().dimension().location().toString())
+                position.addProperty("dimension", online.level().dimension().identifier().toString())
                 position.addProperty("x", online.x)
                 position.addProperty("y", online.y)
                 position.addProperty("z", online.z)

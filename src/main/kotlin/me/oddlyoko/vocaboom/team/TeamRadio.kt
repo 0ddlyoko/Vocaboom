@@ -21,14 +21,13 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.item.component.FireworkExplosion
 import net.minecraft.world.item.component.Fireworks
-import org.joml.Vector3f
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 object TeamRadio {
     private const val COOLDOWN_MS = 8000L
     private val COOLDOWNS = ConcurrentHashMap<UUID, Long>()
-    private val RALLY_DUST = DustParticleOptions(Vector3f(1.0f, 0.025f, 0.045f), 1.65f)
+    private val RALLY_DUST = DustParticleOptions(0xFF060B, 1.65f)
 
     fun initialize() {
         TeamPingManager.initialize()
@@ -54,7 +53,7 @@ object TeamRadio {
                 Commands.argument("position", Vec3Argument.vec3()).executes {
                     rallyAt(
                         it.source,
-                        it.source.playerOrException.serverLevel(),
+                        it.source.playerOrException.level(),
                         BlockPos.containing(Vec3Argument.getVec3(it, "position")),
                     )
                 },
@@ -72,7 +71,7 @@ object TeamRadio {
                     temporaryAt(
                         it.source,
                         type,
-                        it.source.playerOrException.serverLevel(),
+                        it.source.playerOrException.level(),
                         BlockPos.containing(Vec3Argument.getVec3(it, "position")),
                     )
                 },
@@ -80,7 +79,7 @@ object TeamRadio {
 
     private fun rallyHere(source: CommandSourceStack): Int {
         val player = source.playerOrException
-        return rallyAt(source, player.serverLevel(), player.blockPosition())
+        return rallyAt(source, player.level(), player.blockPosition())
     }
 
     private fun rallyOnPlayer(source: CommandSourceStack, target: ServerPlayer): Int {
@@ -88,7 +87,7 @@ object TeamRadio {
         val senderTeam = sender.team ?: return fail(sender, "Vous devez appartenir à une équipe.")
         val targetTeam = target.team
         return if (targetTeam != null && senderTeam.name == targetTeam.name) {
-            rallyAt(source, target.serverLevel(), target.blockPosition())
+            rallyAt(source, target.level(), target.blockPosition())
         } else {
             fail(sender, "Le joueur ciblé doit appartenir à votre équipe.")
         }
@@ -96,7 +95,7 @@ object TeamRadio {
 
     private fun temporaryHere(source: CommandSourceStack, type: String): Int {
         val player = source.playerOrException
-        return temporaryAt(source, type, player.serverLevel(), player.blockPosition())
+        return temporaryAt(source, type, player.level(), player.blockPosition())
     }
 
     private fun temporaryOnPlayer(source: CommandSourceStack, type: String, target: ServerPlayer): Int {
@@ -104,7 +103,7 @@ object TeamRadio {
         val senderTeam = sender.team ?: return fail(sender, "Vous devez appartenir à une équipe.")
         val targetTeam = target.team
         return if (targetTeam != null && senderTeam.name == targetTeam.name) {
-            temporaryAt(source, type, target.serverLevel(), target.blockPosition())
+            temporaryAt(source, type, target.level(), target.blockPosition())
         } else {
             fail(sender, "Le joueur ciblé doit appartenir à votre équipe.")
         }
@@ -129,7 +128,7 @@ object TeamRadio {
         TeamPingManager.setRally(team.name, senderName, world, effectPos)
         spawnRallyEffects(world, effectPos)
         TeamClaimManager.notifyTeam(
-            sender.server,
+            sender.level().server,
             team.name,
             "§c[Ralliement] §f$senderName appelle l'équipe en §e${effectPos.x}, ${effectPos.y}, ${effectPos.z}§f. Suivez le nouveau repère au-dessus de la barre d'XP.",
         )
@@ -139,11 +138,11 @@ object TeamRadio {
     private fun cancel(source: CommandSourceStack): Int {
         val sender = source.playerOrException
         val team = sender.team ?: return fail(sender, "Vous devez appartenir à une équipe.")
-        if (!TeamPingManager.clearRally(team.name, sender.server)) {
+        if (!TeamPingManager.clearRally(team.name, sender.level().server)) {
             return fail(sender, "Aucun ralliement actif pour votre équipe.")
         }
         TeamClaimManager.notifyTeam(
-            sender.server,
+            sender.level().server,
             team.name,
             "§7[Ralliement] §fPoint annulé par ${sender.gameProfile.name}.",
         )
@@ -151,13 +150,13 @@ object TeamRadio {
     }
 
     private fun fail(player: ServerPlayer, message: String): Int {
-        player.displayClientMessage(Component.literal("§c[Ralliement] $message"), false)
+        player.sendSystemMessage(Component.literal("§c[Ralliement] $message"))
         return 0
     }
 
     private fun groundPosition(world: ServerLevel, requested: BlockPos): BlockPos {
-        val minY = world.minBuildHeight + 1
-        val maxY = world.maxBuildHeight - 2
+        val minY = world.minY + 1
+        val maxY = world.maxY - 1
         val y = Mth.clamp(requested.y, minY, maxY)
         var pos = BlockPos(requested.x, y, requested.z)
         var i = 0

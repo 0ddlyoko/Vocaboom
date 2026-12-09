@@ -1,9 +1,8 @@
 package me.oddlyoko.vocaboom.client.hud
 
-import com.mojang.math.Axis
 import me.oddlyoko.vocaboom.client.ManagerClientState
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.util.Mth
 import kotlin.math.atan2
 import kotlin.math.max
@@ -19,15 +18,15 @@ internal object TeamBaseHud {
     private const val RALLY = -49290
     private const val INTRUSION = -11702
 
-    internal fun render(context: GuiGraphics) {
+    internal fun render(context: GuiGraphicsExtractor) {
         val client = Minecraft.getInstance()
         val player = client.player
         val level = client.level
-        if (player == null || level == null || client.options.hideGui) {
+        if (player == null || level == null || client.gui.hud.isHidden()) {
             return
         }
         val team = ManagerClientState.teamForPlayer(player.gameProfile.name) ?: return
-        val dimension = level.dimension().location().toString()
+        val dimension = level.dimension().identifier().toString()
         val pings = ManagerClientState.activePings()
         val rally = pings.lastOrNull { it.persistent }
         val currentPing = pings.lastOrNull { !it.persistent }
@@ -73,7 +72,7 @@ internal object TeamBaseHud {
         }
     }
 
-    internal fun renderEditorPreview(context: GuiGraphics, element: HudPreferences.Element, selected: Boolean): HudBounds {
+    internal fun renderEditorPreview(context: GuiGraphicsExtractor, element: HudPreferences.Element, selected: Boolean): HudBounds {
         val client = Minecraft.getInstance()
         val setting = HudPreferences.get(element)
         val text = when (element) {
@@ -103,7 +102,7 @@ internal object TeamBaseHud {
     }
 
     private fun renderTarget(
-        context: GuiGraphics,
+        context: GuiGraphicsExtractor,
         client: Minecraft,
         element: HudPreferences.Element,
         target: Target,
@@ -151,7 +150,7 @@ internal object TeamBaseHud {
     }
 
     private fun drawTargetLine(
-        context: GuiGraphics,
+        context: GuiGraphicsExtractor,
         client: Minecraft,
         centerX: Int,
         centerY: Int,
@@ -162,18 +161,18 @@ internal object TeamBaseHud {
         targetZ: Double,
     ) {
         val logicalWidth = client.font.width(text) + 17
-        context.pose().pushPose()
-        context.pose().translate(centerX.toFloat(), centerY.toFloat(), 0.0f)
-        context.pose().scale(scale, scale, 1.0f)
+        context.pose().pushMatrix()
+        context.pose().translate(centerX.toFloat(), centerY.toFloat())
+        context.pose().scale(scale, scale)
         val left = -logicalWidth / 2
         context.fill(left, -5, left + 2, 6, color)
         drawArrow(context, client, left + 9, 0, targetX, targetZ, color)
-        context.drawString(client.font, text, left + 16, -4, WHITE)
-        context.pose().popPose()
+        context.text(client.font, text, left + 16, -4, WHITE)
+        context.pose().popMatrix()
     }
 
     private fun drawLine(
-        context: GuiGraphics,
+        context: GuiGraphicsExtractor,
         client: Minecraft,
         centerX: Int,
         centerY: Int,
@@ -183,17 +182,17 @@ internal object TeamBaseHud {
         icon: String,
     ) {
         val logicalWidth = client.font.width(text) + 17
-        context.pose().pushPose()
-        context.pose().translate(centerX.toFloat(), centerY.toFloat(), 0.0f)
-        context.pose().scale(scale, scale, 1.0f)
+        context.pose().pushMatrix()
+        context.pose().translate(centerX.toFloat(), centerY.toFloat())
+        context.pose().scale(scale, scale)
         val left = -logicalWidth / 2
         context.fill(left, -5, left + 2, 6, color)
-        context.drawCenteredString(client.font, icon, left + 9, -4, color)
-        context.drawString(client.font, text, left + 16, -4, if (color == MUTED) MUTED else WHITE)
-        context.pose().popPose()
+        context.centeredText(client.font, icon, left + 9, -4, color)
+        context.text(client.font, text, left + 16, -4, if (color == MUTED) MUTED else WHITE)
+        context.pose().popMatrix()
     }
 
-    private fun drawSelection(context: GuiGraphics, bounds: HudBounds, color: Int) {
+    private fun drawSelection(context: GuiGraphicsExtractor, bounds: HudBounds, color: Int) {
         val x = bounds.x - 4
         val y = bounds.y - 4
         val right = bounds.x + bounds.w + 4
@@ -213,7 +212,7 @@ internal object TeamBaseHud {
     }
 
     private fun distanceSquared(client: Minecraft, member: ManagerClientState.OnlineMember): Double {
-        if (client.level!!.dimension().location().toString() != member.dimension) {
+        if (client.level!!.dimension().identifier().toString() != member.dimension) {
             return Double.MAX_VALUE
         }
         val player = client.player!!
@@ -222,17 +221,17 @@ internal object TeamBaseHud {
         return dx * dx + dz * dz
     }
 
-    private fun drawArrow(context: GuiGraphics, client: Minecraft, x: Int, y: Int, targetX: Double, targetZ: Double, color: Int) {
+    private fun drawArrow(context: GuiGraphicsExtractor, client: Minecraft, x: Int, y: Int, targetX: Double, targetZ: Double, color: Int) {
         val player = client.player!!
         val dx = targetX + 0.5 - player.x
         val dz = targetZ + 0.5 - player.z
         val targetYaw = Math.toDegrees(atan2(-dx, dz)).toFloat()
         val relativeYaw = Mth.wrapDegrees(targetYaw - player.yRot)
-        context.pose().pushPose()
-        context.pose().translate(x.toFloat(), y.toFloat(), 0.0f)
-        context.pose().mulPose(Axis.ZP.rotationDegrees(relativeYaw))
-        context.drawCenteredString(client.font, "▲", 0, -4, color)
-        context.pose().popPose()
+        context.pose().pushMatrix()
+        context.pose().translate(x.toFloat(), y.toFloat())
+        context.pose().rotate(relativeYaw * Mth.DEG_TO_RAD)
+        context.centeredText(client.font, "▲", 0, -4, color)
+        context.pose().popMatrix()
     }
 
     private fun pingColor(type: String): Int = when (type) {

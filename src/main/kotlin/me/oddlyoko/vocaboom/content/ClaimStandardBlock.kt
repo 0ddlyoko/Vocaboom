@@ -1,6 +1,5 @@
 package me.oddlyoko.vocaboom.content
 
-import com.mojang.serialization.MapCodec
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.world.item.context.BlockPlaceContext
@@ -20,8 +19,6 @@ class ClaimStandardBlock(settings: BlockBehaviour.Properties) : HorizontalDirect
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(TIER, 1))
     }
 
-    override fun codec(): MapCodec<out HorizontalDirectionalBlock> = CODEC
-
     override fun getStateForPlacement(context: BlockPlaceContext): BlockState? =
         if (!context.level.getBlockState(context.clickedPos.above()).canBeReplaced()) {
             null
@@ -40,7 +37,6 @@ class ClaimStandardBlock(settings: BlockBehaviour.Properties) : HorizontalDirect
         COLLISION_SHAPE
 
     companion object {
-        val CODEC: MapCodec<ClaimStandardBlock> = simpleCodec(::ClaimStandardBlock)
         val TIER: IntegerProperty = IntegerProperty.create("tier", 1, 3)
         private val COLLISION_SHAPE: VoxelShape = Shapes.or(
             Block.box(1.0, 0.0, 1.0, 15.0, 3.0, 15.0),

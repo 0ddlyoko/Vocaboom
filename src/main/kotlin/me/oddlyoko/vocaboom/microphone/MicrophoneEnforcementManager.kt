@@ -34,7 +34,7 @@ object MicrophoneEnforcementManager {
 
     fun playerLeft(player: ServerPlayer) {
         PLAYERS.remove(player.uuid)
-        removeCobwebs(player.server, player.uuid)
+        removeCobwebs(player.level().server, player.uuid)
     }
 
     fun updateStatus(player: ServerPlayer, payload: MicrophoneStatusPayload) {
@@ -56,7 +56,7 @@ object MicrophoneEnforcementManager {
                 } else {
                     "§a[Vocaboom] Micro détecté : tous les pièges sont désarmés."
                 }
-                player.displayClientMessage(Component.literal(message), false)
+                player.sendSystemMessage(Component.literal(message))
             }
             state.active = newActive
             state.exempt = newExempt
@@ -64,7 +64,7 @@ object MicrophoneEnforcementManager {
             state.trapCount = 0
             state.inactiveSince = serverTicks
             state.nextTrapTick = serverTicks + FIRST_TRAP_DELAY
-            removeCobwebs(player.server, player.uuid)
+            removeCobwebs(player.level().server, player.uuid)
         }
     }
 
@@ -85,13 +85,10 @@ object MicrophoneEnforcementManager {
                     val inactiveFor = serverTicks - state.inactiveSince
                     if (!state.warningSent && inactiveFor >= WARNING_DELAY) {
                         state.warningSent = true
-                        player.displayClientMessage(
-                            Component.literal(
+                        player.sendSystemMessage(Component.literal(
                                 "§6[Vocaboom] Active ton microphone avec §fV§6. Les pièges vocaux commencent dans 25 secondes. " +
                                     "Une option d'accessibilité existe dans §fÉchap > VOCABOOM > Audio§6.",
-                            ),
-                            false,
-                        )
+                            ))
                     }
                     if (serverTicks >= state.nextTrapTick) {
                         triggerTrap(player, state.trapCount++)
@@ -116,7 +113,7 @@ object MicrophoneEnforcementManager {
     }
 
     private fun triggerTrap(player: ServerPlayer, trapIndex: Int) {
-        val world = player.serverLevel()
+        val world = player.level()
         when (trapIndex.mod(3)) {
             0 -> {
                 val position = player.blockPosition()
@@ -124,16 +121,16 @@ object MicrophoneEnforcementManager {
                     world.setBlock(position, Blocks.COBWEB.defaultBlockState(), 18)
                     COBWEBS.add(TemporaryCobweb(player.uuid, world, position.immutable(), serverTicks + COBWEB_DURATION))
                 }
-                player.addEffect(MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 140, 2))
+                player.addEffect(MobEffectInstance(MobEffects.SLOWNESS, 140, 2))
                 announceTrap(player, "Le filet vocal t'a attrapé — active le micro avec V.")
             }
             1 -> {
                 player.addEffect(MobEffectInstance(MobEffects.DARKNESS, 140, 0))
-                player.addEffect(MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 140, 1))
+                player.addEffect(MobEffectInstance(MobEffects.SLOWNESS, 140, 1))
                 announceTrap(player, "Le piège d'obscurité s'active — le micro le désarme.")
             }
             else -> {
-                player.addEffect(MobEffectInstance(MobEffects.DIG_SLOWDOWN, 240, 2))
+                player.addEffect(MobEffectInstance(MobEffects.MINING_FATIGUE, 240, 2))
                 player.addEffect(MobEffectInstance(MobEffects.WEAKNESS, 240, 1))
                 announceTrap(player, "Le brouilleur vocal ralentit tes actions — active le micro.")
             }
@@ -143,7 +140,7 @@ object MicrophoneEnforcementManager {
     }
 
     private fun announceTrap(player: ServerPlayer, message: String) {
-        player.displayClientMessage(Component.literal("§c[Piège vocal] §f$message §7Sans matériel : Échap > VOCABOOM > Audio."), false)
+        player.sendSystemMessage(Component.literal("§c[Piège vocal] §f$message §7Sans matériel : Échap > VOCABOOM > Audio."))
     }
 
     private fun tickCobwebs(server: MinecraftServer) {

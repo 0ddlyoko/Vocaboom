@@ -2,15 +2,9 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "A": {
-      "item": "minecraft:amethyst_shard"
-    },
-    "C": {
-      "item": "minecraft:recovery_compass"
-    },
-    "O": {
-      "item": "minecraft:crying_obsidian"
-    }
+    "A": "minecraft:amethyst_shard",
+    "C": "minecraft:recovery_compass",
+    "O": "minecraft:crying_obsidian"
   },
   "pattern": [
     "OAO",

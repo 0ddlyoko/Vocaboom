@@ -5,8 +5,9 @@ import me.oddlyoko.vocaboom.client.audio.AudioDeviceManager
 import me.oddlyoko.vocaboom.client.audio.AudioSetupProbe
 import me.oddlyoko.vocaboom.client.audio.MicrophonePreferences
 import me.oddlyoko.vocaboom.client.language.LanguagePackManager
-import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
+import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.network.chat.Component
 import java.util.Locale
 import kotlin.math.max
@@ -32,21 +33,21 @@ internal class LanguageSetupScreen(
 
     override fun isPauseScreen(): Boolean = false
 
-    override fun renderBlurredBackground(delta: Float) {}
+    override fun extractBlurredBackground(context: GuiGraphicsExtractor) {}
 
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
-        super.render(context, mouseX, mouseY, delta)
+    override fun extractRenderState(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
+        super.extractRenderState(context, mouseX, mouseY, delta)
         context.fill(0, 0, width, height, BG)
         context.fillGradient(0, 0, width, max(1, height / 2), -15395021, BG)
         val layout = layout()
         panel(context, layout.x, layout.y, layout.w, layout.h, -16052195, BORDER)
-        context.drawString(font, if (firstRun) "BIENVENUE DANS VOCABOOM" else "LANGUES & INSTALLATION", layout.x + 14, layout.y + 13, WHITE)
-        context.drawString(
+        context.text(font, if (firstRun) "BIENVENUE DANS VOCABOOM" else "LANGUES & INSTALLATION", layout.x + 14, layout.y + 13, WHITE)
+        context.text(
             font,
             if (firstRun) "Configurez votre son et installez au moins une langue." else "Choisissez vos modèles vocaux · ils restent disponibles hors ligne.",
             layout.x + 14, layout.y + 29, MUTED,
         )
-        context.drawString(
+        context.text(
             font, trim(LanguagePackManager.catalogStatus(), layout.w / 2),
             layout.x + layout.w - font.width(trim(LanguagePackManager.catalogStatus(), layout.w / 2)) - 14, layout.y + 13, CYAN,
         )
@@ -70,19 +71,19 @@ internal class LanguageSetupScreen(
         )
         if (firstRun) {
             val noMic = if (MicrophonePreferences.noMicrophone()) "Mode sans microphone activé" else "Je n'ai pas de microphone"
-            context.drawString(font, noMic, layout.x + 12, buttonY + 7, if (MicrophonePreferences.noMicrophone()) GREEN else -10523776)
+            context.text(font, noMic, layout.x + 12, buttonY + 7, if (MicrophonePreferences.noMicrophone()) GREEN else -10523776)
         }
         if (notice.isNotBlank() && System.currentTimeMillis() < noticeUntil) {
             val nw = min(layout.w - 20, font.width(notice) + 20)
             panel(context, layout.x + (layout.w - nw) / 2, buttonY - 25, nw, 20, -14668992, PURPLE)
-            context.drawCenteredString(font, trim(notice, nw - 10), layout.x + layout.w / 2, buttonY - 19, WHITE)
+            context.centeredText(font, trim(notice, nw - 10), layout.x + layout.w / 2, buttonY - 19, WHITE)
         }
     }
 
-    private fun drawAudio(context: GuiGraphics, x: Int, y: Int, w: Int, h: Int, mouseX: Int, mouseY: Int) {
+    private fun drawAudio(context: GuiGraphicsExtractor, x: Int, y: Int, w: Int, h: Int, mouseX: Int, mouseY: Int) {
         panel(context, x, y, w, h, PANEL, BORDER)
-        context.drawString(font, "1 · SON", x + 10, y + 9, PURPLE)
-        context.drawString(font, trim(probe.status(), w - 64), x + 52, y + 9, WHITE)
+        context.text(font, "1 · SON", x + 10, y + 9, PURPLE)
+        context.text(font, trim(probe.status(), w - 64), x + 52, y + 9, WHITE)
         val meterY = y + 27
         context.fill(x + 10, meterY, x + w - 10, meterY + 7, -14273717)
         val fill = Math.round((w - 20).toFloat() * probe.level())
@@ -98,16 +99,16 @@ internal class LanguageSetupScreen(
         button(context, x + 10, controlsY, half, 22, "ÉCOUTER LE MICRO", mouseX, mouseY, PURPLE, true)
         button(context, x + 15 + half, controlsY, w - 25 - half, 22, "TEST HAUT-PARLEUR", mouseX, mouseY, CYAN, true)
         if (h >= 153) {
-            context.drawString(font, "GAIN  %.2f×".format(Locale.FRENCH, MicrophonePreferences.inputGain()), x + 10, controlsY + 33, MUTED)
+            context.text(font, "GAIN  %.2f×".format(Locale.FRENCH, MicrophonePreferences.inputGain()), x + 10, controlsY + 33, MUTED)
             button(context, x + w - 54, controlsY + 27, 20, 20, "−", mouseX, mouseY, PURPLE, true)
             button(context, x + w - 30, controlsY + 27, 20, 20, "+", mouseX, mouseY, CYAN, true)
         }
     }
 
-    private fun drawLanguages(context: GuiGraphics, x: Int, y: Int, w: Int, h: Int, mouseX: Int, mouseY: Int) {
+    private fun drawLanguages(context: GuiGraphicsExtractor, x: Int, y: Int, w: Int, h: Int, mouseX: Int, mouseY: Int) {
         panel(context, x, y, w, h, PANEL, BORDER)
-        context.drawString(font, if (firstRun) "2 · LANGUES" else "LANGUES DISPONIBLES", x + 10, y + 9, CYAN)
-        context.drawString(font, trim("SMALL ≈300 Mo RAM · NORMAL jusqu’à 16 Go RAM", w - 96), x + 82, y + 9, MUTED)
+        context.text(font, if (firstRun) "2 · LANGUES" else "LANGUES DISPONIBLES", x + 10, y + 9, CYAN)
+        context.text(font, trim("SMALL ≈300 Mo RAM · NORMAL jusqu’à 16 Go RAM", w - 96), x + 82, y + 9, MUTED)
         val languages = LanguagePackManager.catalogLanguages()
         val top = y + 29
         val bottom = y + h - 7
@@ -129,7 +130,7 @@ internal class LanguageSetupScreen(
     }
 
     private fun drawLanguageHeader(
-        context: GuiGraphics,
+        context: GuiGraphicsExtractor,
         language: LanguagePackManager.CatalogLanguage,
         x: Int,
         y: Int,
@@ -144,22 +145,22 @@ internal class LanguageSetupScreen(
         val accent = if (primary) GREEN else if (secondary) CYAN else PURPLE
         val hover = inside(mouseX.toDouble(), mouseY.toDouble(), x, y, w, 30)
         panel(context, x, y, w, 30, if (hover) PANEL_HOVER else -15985630, if (expanded) accent else BORDER)
-        context.drawString(font, if (expanded) "▼" else "▶", x + 8, y + 11, accent)
-        context.drawString(font, language.nativeName, x + 23, y + 7, WHITE)
+        context.text(font, if (expanded) "▼" else "▶", x + 8, y + 11, accent)
+        context.text(font, language.nativeName, x + 23, y + 7, WHITE)
         val installedVariant = if (installed) " · ${LanguagePackManager.installedVariant(language.id).uppercase()}" else ""
         val detail = "${language.id.uppercase()} · ${language.variants.size} choix$installedVariant"
-        context.drawString(font, trim(detail, w / 2), x + 23, y + 18, MUTED)
+        context.text(font, trim(detail, w / 2), x + 23, y + 18, MUTED)
         val badge = when {
             primary -> "PRINCIPALE"
             secondary -> "SECONDAIRE"
             installed -> "INSTALLÉE"
             else -> "NON INSTALLÉE"
         }
-        context.drawString(font, badge, x + w - font.width(badge) - 8, y + 11, if (installed) accent else MUTED)
+        context.text(font, badge, x + w - font.width(badge) - 8, y + 11, if (installed) accent else MUTED)
     }
 
     private fun drawVariant(
-        context: GuiGraphics,
+        context: GuiGraphicsExtractor,
         pack: LanguagePackManager.CatalogPack,
         x: Int,
         y: Int,
@@ -178,7 +179,7 @@ internal class LanguageSetupScreen(
         val hover = inside(mouseX.toDouble(), mouseY.toDouble(), x, y, w, h)
         panel(context, x, y, w, h, if (hover) PANEL_HOVER else -16117475, if (installed) (if (primary) GREEN else accent) else BORDER)
         val title = pack.variantName.uppercase() + if (pack.recommended) " · RECOMMANDÉ" else " · HAUTE PRÉCISION"
-        context.drawString(font, title, x + 9, y + 7, if (installed) GREEN else accent)
+        context.text(font, title, x + 9, y + 7, if (installed) GREEN else accent)
         val size = if (pack.archiveSize >= 1073741824L) {
             "%.1f Go".format(Locale.FRENCH, pack.archiveSize.toDouble() / 1073741824.0)
         } else {
@@ -191,14 +192,14 @@ internal class LanguageSetupScreen(
             else -> size
         }
         val badgeText = trim(badge, w / 3)
-        context.drawString(font, badgeText, x + w - font.width(badgeText) - 8, y + 7, if (outdated) accent else if (installed) GREEN else MUTED)
-        context.drawString(font, trim(pack.description, w - 18), x + 9, y + 20, WHITE)
-        context.drawString(font, trim("${pack.hardware} · téléchargement $size", w - 18), x + 9, y + 33, MUTED)
+        context.text(font, badgeText, x + w - font.width(badgeText) - 8, y + 7, if (outdated) accent else if (installed) GREEN else MUTED)
+        context.text(font, trim(pack.description, w - 18), x + 9, y + 20, WHITE)
+        context.text(font, trim("${pack.hardware} · téléchargement $size", w - 18), x + 9, y + 33, MUTED)
         if (state.busy) {
             val barY = y + h - 9
             context.fill(x + 9, barY, x + w - 9, barY + 4, -14011061)
             context.fillGradient(x + 9, barY, x + 9 + ((w - 18).toDouble() * state.progress).toInt(), barY + 4, PURPLE, CYAN)
-            context.drawString(font, trim(state.message, w - 18), x + 9, y + h - 21, WHITE)
+            context.text(font, trim(state.message, w - 18), x + 9, y + h - 21, WHITE)
             return
         }
         val by = y + h - 21
@@ -221,10 +222,12 @@ internal class LanguageSetupScreen(
         }
     }
 
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        if (button != 0) {
-            return super.mouseClicked(mouseX, mouseY, button)
+    override fun mouseClicked(event: MouseButtonEvent, doubleClick: Boolean): Boolean {
+        if (event.button() != 0) {
+            return super.mouseClicked(event, doubleClick)
         }
+        val mouseX = event.x()
+        val mouseY = event.y()
         val layout = layout()
         val buttonY = layout.y + layout.h - 31
         val finishW = min(190, max(110, layout.w / 4))
@@ -240,7 +243,7 @@ internal class LanguageSetupScreen(
         }
         if (!firstRun) {
             return handleLanguageClick(layout.x + 10, layout.contentY, layout.w - 20, layout.contentH, mouseX, mouseY) ||
-                super.mouseClicked(mouseX, mouseY, button)
+                super.mouseClicked(event, doubleClick)
         }
         val audioX = layout.audioX
         val audioY = layout.contentY
@@ -251,7 +254,7 @@ internal class LanguageSetupScreen(
         val languageY = if (layout.wide) layout.contentY else layout.contentY + audioH + 5
         val languageH = if (layout.wide) layout.contentH else layout.contentH - audioH - 5
         return handleLanguageClick(layout.languageX, languageY, layout.columnW, languageH, mouseX, mouseY) ||
-            super.mouseClicked(mouseX, mouseY, button)
+            super.mouseClicked(event, doubleClick)
     }
 
     private fun handleAudioClick(x: Int, y: Int, w: Int, h: Int, mouseX: Double, mouseY: Double): Boolean {
@@ -338,7 +341,7 @@ internal class LanguageSetupScreen(
             if (inside(mouseX, mouseY, x + 9, buttonY, w - 18, 16)) {
                 notice("Téléchargement de ${pack.nativeName} · ${pack.variantName}")
                 LanguagePackManager.install(pack.id, pack.variant) {
-                    minecraft?.execute {
+                    minecraft.execute {
                         if (LanguagePackManager.isInstalled(pack.id, pack.variant) && LanguagePackManager.activePacks().isEmpty()) {
                             MicrophonePreferences.setPrimaryLanguage(pack.id)
                         }
@@ -409,7 +412,7 @@ internal class LanguageSetupScreen(
 
     override fun onClose() {
         probe.close()
-        minecraft?.setScreen(parent)
+        minecraft.gui.setScreen(parent)
     }
 
     override fun removed() {
@@ -434,7 +437,7 @@ internal class LanguageSetupScreen(
     }
 
     private fun selector(
-        context: GuiGraphics,
+        context: GuiGraphicsExtractor,
         label: String,
         value: String,
         x: Int,
@@ -445,12 +448,12 @@ internal class LanguageSetupScreen(
         accent: Int,
     ) {
         val labelW = 52
-        context.drawString(font, label, x, y + 6, MUTED)
+        context.text(font, label, x, y + 6, MUTED)
         button(context, x + labelW, y, w - labelW, 20, "‹  ${trim(value, w - labelW - 40)}  ›", mouseX, mouseY, accent, true)
     }
 
     private fun button(
-        context: GuiGraphics,
+        context: GuiGraphicsExtractor,
         x: Int,
         y: Int,
         w: Int,
@@ -463,7 +466,7 @@ internal class LanguageSetupScreen(
     ) {
         val hover = enabled && inside(mouseX.toDouble(), mouseY.toDouble(), x, y, w, h)
         panel(context, x, y, w, h, if (hover) PANEL_HOVER else -15656406, if (enabled) (if (hover) accent else BORDER) else -14341062)
-        context.drawCenteredString(
+        context.centeredText(
             font, trim(label, w - 8), x + w / 2, y + max(5, (h - 8) / 2),
             if (enabled) (if (hover) accent else WHITE) else MUTED,
         )
@@ -516,7 +519,7 @@ internal class LanguageSetupScreen(
         private fun inside(mx: Double, my: Double, x: Int, y: Int, w: Int, h: Int): Boolean =
             mx >= x.toDouble() && mx < (x + w).toDouble() && my >= y.toDouble() && my < (y + h).toDouble()
 
-        private fun panel(context: GuiGraphics, x: Int, y: Int, w: Int, h: Int, fill: Int, border: Int) {
+        private fun panel(context: GuiGraphicsExtractor, x: Int, y: Int, w: Int, h: Int, fill: Int, border: Int) {
             if (w > 1 && h > 1) {
                 context.fill(x, y, x + w, y + h, border)
                 context.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill)

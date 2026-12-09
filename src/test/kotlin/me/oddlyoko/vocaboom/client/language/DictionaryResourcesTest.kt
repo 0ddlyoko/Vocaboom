@@ -1,7 +1,7 @@
 package me.oddlyoko.vocaboom.client.language
 
 import com.google.gson.JsonParser
-import net.minecraft.resources.ResourceLocation
+import net.minecraft.resources.Identifier
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.params.ParameterizedTest
@@ -20,7 +20,7 @@ class DictionaryResourcesTest {
         for (element in root.getAsJsonArray("aliases")) {
             val entry = element.asJsonObject
             val type = entry.get("type").asString
-            val target = ResourceLocation.tryParse(entry.get("target").asString)
+            val target = Identifier.tryParse(entry.get("target").asString)
             assertNotNull(target, "bad target in $entry")
             assertTrue(type in setOf("item", "block", "entity", "potion", "family"), "bad type in $entry")
             if (type == "family") {
