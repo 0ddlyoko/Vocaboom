@@ -150,6 +150,7 @@ object VariantFamilies {
             path.startsWith("deepslate_") && path.endsWith("_ore") -> "ore:${path.removePrefix("deepslate_")}"
             path.endsWith("_ore") -> "ore:$path"
             path in STONE_VARIANTS -> "stone"
+            path in setOf("water", "bubble_column") -> "water"
             path in setOf("ice", "packed_ice", "blue_ice", "frosted_ice") -> "ice"
             path in setOf("sand", "red_sand") -> "sand"
             path in setOf("dirt", "coarse_dirt", "rooted_dirt", "podzol", "mycelium", "grass_block") -> "dirt"
