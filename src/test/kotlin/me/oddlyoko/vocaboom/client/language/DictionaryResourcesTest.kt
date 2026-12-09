@@ -24,8 +24,8 @@ class DictionaryResourcesTest {
             assertNotNull(target, "bad target in $entry")
             assertTrue(type in setOf("item", "block", "entity", "potion", "family"), "bad type in $entry")
             if (type == "family") {
-                val tag = "/data/${target!!.namespace}/tags/block/${target.path}.json"
-                assertNotNull(javaClass.getResource(tag), "family without tag: $tag")
+                val tags = listOf("block", "item").map { "/data/${target!!.namespace}/tags/$it/${target.path}.json" }
+                assertTrue(tags.any { javaClass.getResource(it) != null }, "family without tag: $tags")
             }
             for (word in entry.getAsJsonArray("words")) {
                 val normalized = RecognitionText.normalize(word.asString)
