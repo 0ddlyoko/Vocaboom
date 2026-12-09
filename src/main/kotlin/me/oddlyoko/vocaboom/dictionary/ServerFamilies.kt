@@ -26,8 +26,9 @@ import java.nio.file.Path
  */
 object ServerFamilies {
     private const val MAX_FAMILIES = 128
-    private const val MAX_MEMBERS = 256
-    private val NAME = Regex("[a-z0-9_]{1,32}")
+    /** Limits shared with the family editor, which checks them before sending. */
+    const val MAX_MEMBERS = 256
+    val NAME = Regex("[a-z0-9_]{1,32}")
     private val GSON = GsonBuilder().setPrettyPrinting().create()
     private val FAMILIES = LinkedHashMap<String, List<String>>()
     private var file: Path? = null

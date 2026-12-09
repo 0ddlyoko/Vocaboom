@@ -19,6 +19,7 @@ import me.oddlyoko.vocaboom.client.screen.Palette.SURFACE
 import me.oddlyoko.vocaboom.client.screen.Palette.SURFACE_2
 import me.oddlyoko.vocaboom.client.screen.Palette.WHITE
 import me.oddlyoko.vocaboom.destruction.SpokenTargets
+import me.oddlyoko.vocaboom.dictionary.ServerFamilies
 import me.oddlyoko.vocaboom.network.DictionaryUpdatePayload
 import me.oddlyoko.vocaboom.network.FamiliesUpdatePayload
 import me.oddlyoko.vocaboom.network.ManagerSettingsPayload
@@ -1500,8 +1501,8 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
     }
 
     private fun addFamilyMember(member: String) {
-        if (familyMembers.size >= MAX_FAMILY_MEMBERS) {
-            notice("$MAX_FAMILY_MEMBERS éléments maximum par famille")
+        if (familyMembers.size >= ServerFamilies.MAX_MEMBERS) {
+            notice("$ServerFamilies.MAX_MEMBERS éléments maximum par famille")
         } else if (member !in familyMembers) {
             familyMembers.add(member)
             familyMemberScroll = familyMembers.size
@@ -1535,7 +1536,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
     /** Only new families are checked: an existing one keeps the name the server already accepted. */
     private fun familyNameError(name: String): String? = when {
         familyOriginalName != null -> null
-        !FAMILY_NAME.matches(name) -> "Nom invalide : a-z, 0-9 et _ uniquement (32 max)"
+        !ServerFamilies.NAME.matches(name) -> "Nom invalide : a-z, 0-9 et _ uniquement (32 max)"
         familyRows().any { it.name == name } -> "Cette famille existe déjà · ouvrez-la pour la modifier"
         else -> null
     }
@@ -2178,11 +2179,9 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         )
         private const val OPTION_ROW_H = 13
         private val PING_TYPES = arrayOf("DANGER", "ENNEMI", "RESSOURCE")
-        private const val MAX_FAMILY_MEMBERS = 256
         private const val NONE_TARGET = "${Vocaboom.MOD_ID}:none"
         private const val RESET_TEXT = "Supprime tous les mots ajoutés, modifiés ou masqués sur le serveur et toutes les familles créées ou modifiées. " +
             "Les mots et familles du mod restent."
-        private val FAMILY_NAME = Regex("[a-z0-9_]{1,32}")
 
         private fun clampScroll(scroll: Int, size: Int, visible: Int): Int = max(0, min(scroll, size - visible))
 
