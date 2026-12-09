@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "vocaboom:unclaim_finder"
+        "recipes": "vocaboom:unclaim_finder"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
