@@ -38,12 +38,16 @@ internal class LanguageItemMatcher {
         rebuild(client)
     }
 
-    /** One match per distinct target named in [recognizedText], keeping the longest alias that names it. */
+    /**
+     * One match per distinct target named in [recognizedText], keeping the longest alias that names it. [Match.spoken] is how
+     * many times the target is named: the most of any of its aliases, so "minerai de fer, fer" names iron ore twice.
+     */
     fun matchAll(language: String, recognizedText: String): List<Match> {
         val aliases = byLanguage[language] ?: return emptyList()
-        return RecognitionText.aliasesIn(normalize(recognizedText), aliases.keys)
-            .map { alias -> aliases.getValue(alias).let { Match(it.type, it.id, alias, language) } }
-            .distinctBy { it.type to it.id }
+        val text = normalize(recognizedText)
+        return RecognitionText.aliasesIn(text, aliases.keys)
+            .groupBy { aliases.getValue(it) }
+            .map { (target, named) -> Match(target.type, target.id, named.first(), language, named.maxOf { RecognitionText.countAlias(text, it) }) }
     }
 
     private fun registerMinecraftRegistry(client: Minecraft, language: String, translations: JsonObject, aliases: MutableMap<String, Target>) {
@@ -128,7 +132,7 @@ internal class LanguageItemMatcher {
 
     private data class Target(val type: String, val id: Identifier)
 
-    data class Match(val type: String, val id: Identifier, val alias: String, val language: String)
+    data class Match(val type: String, val id: Identifier, val alias: String, val language: String, val spoken: Int = 1)
 
     companion object {
         private fun addTranslated(

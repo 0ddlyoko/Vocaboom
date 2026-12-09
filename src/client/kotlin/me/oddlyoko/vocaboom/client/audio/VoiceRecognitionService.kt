@@ -236,13 +236,11 @@ internal class VoiceRecognitionService(
         lastTranscript = "${language.uppercase()} · ${if (partial) "$text …" else text}"
         // A partial result repeats the whole utterance so far: send a target only when it is spoken once more.
         val sent = sentInUtterance.getOrPut(language) { HashMap() }
-        val normalized = RecognitionText.normalize(text)
         for (match in matcher.matchAll(language, text)) {
             val id = match.id.toString()
             val target = "${match.type}:$id"
-            val spoken = RecognitionText.countAlias(normalized, match.alias)
-            if (spoken > (sent[target] ?: 0)) {
-                sent[target] = spoken
+            if (match.spoken > (sent[target] ?: 0)) {
+                sent[target] = match.spoken
                 client.execute {
                     if (client.connection != null && ClientPlayNetworking.canSend(SpokenItemPayload.ID)) {
                         ClientPlayNetworking.send(SpokenItemPayload(match.type, id))
