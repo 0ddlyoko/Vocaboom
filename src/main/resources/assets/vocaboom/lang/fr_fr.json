@@ -1,0 +1,17 @@
+{
+  "key.vocaboom.toggle": "Activer/couper la reconnaissance vocale",
+  "key.vocaboom.manager": "Ouvrir le gestionnaire vocal",
+  "category.vocaboom": "Vocaboom",
+  "block.vocaboom.banner.claim_core": "Onde du territoire",
+  "block.vocaboom.banner.claim_guard": "Bouclier du territoire",
+  "block.vocaboom.banner.claim_crown": "Ascension du territoire",
+  "block.vocaboom.claim_standard": "Étendard de domination",
+  "item.vocaboom.unclaim_finder": "Unclaim Finder",
+  "tooltip.vocaboom.claim_standard.1": "Cœur de claim d'équipe",
+  "tooltip.vocaboom.claim_standard.2": "Forme 3D évolutive · niveaux 3×3, 5×5 et 7×7",
+  "tooltip.vocaboom.claim_standard.3": "Seul le chef peut l'installer ou le retirer",
+  "tooltip.vocaboom.unclaim_finder.1": "Balayage automatique : 49 chunks en 360°",
+  "tooltip.vocaboom.unclaim_finder.2": "Toute la hauteur du monde · pourcentage en temps réel",
+  "tooltip.vocaboom.unclaim_finder.3": "Ignore tous les territoires déjà claim",
+  "tooltip.vocaboom.unclaim_finder.4": "Clic droit : analyse immédiate et direction du signal"
+}

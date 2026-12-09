@@ -1,0 +1,17 @@
+{
+  "key.vocaboom.toggle": "Toggle voice recognition",
+  "key.vocaboom.manager": "Open Vocaboom manager",
+  "category.vocaboom": "Vocaboom",
+  "block.vocaboom.banner.claim_core": "Territory pulse",
+  "block.vocaboom.banner.claim_guard": "Territory shield",
+  "block.vocaboom.banner.claim_crown": "Territory ascension",
+  "block.vocaboom.claim_standard": "Domination standard",
+  "item.vocaboom.unclaim_finder": "Unclaim Finder",
+  "tooltip.vocaboom.claim_standard.1": "Team claim core",
+  "tooltip.vocaboom.claim_standard.2": "Upgradeable 3D form · 3×3, 5×5 and 7×7 tiers",
+  "tooltip.vocaboom.claim_standard.3": "Only the team leader can place or remove it",
+  "tooltip.vocaboom.unclaim_finder.1": "Automatic 360° scan across 49 chunks",
+  "tooltip.vocaboom.unclaim_finder.2": "Full world height · live percentage",
+  "tooltip.vocaboom.unclaim_finder.3": "Ignores every claimed territory",
+  "tooltip.vocaboom.unclaim_finder.4": "Right click: immediate scan and signal direction"
+}

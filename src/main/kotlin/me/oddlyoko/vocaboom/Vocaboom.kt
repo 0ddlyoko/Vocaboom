@@ -1,0 +1,187 @@
+package me.oddlyoko.vocaboom
+
+import me.oddlyoko.vocaboom.config.VocaboomConfig
+import me.oddlyoko.vocaboom.content.ModContent
+import me.oddlyoko.vocaboom.destruction.LoadedChunkPurgeManager
+import me.oddlyoko.vocaboom.destruction.SpokenTargets
+import me.oddlyoko.vocaboom.dictionary.ServerDictionary
+import me.oddlyoko.vocaboom.microphone.MicrophoneEnforcementManager
+import me.oddlyoko.vocaboom.network.AdminStatePayload
+import me.oddlyoko.vocaboom.network.DictionarySyncPayload
+import me.oddlyoko.vocaboom.network.DictionaryUpdatePayload
+import me.oddlyoko.vocaboom.network.ManagerSettingsPayload
+import me.oddlyoko.vocaboom.network.ManagerSettingsPayload.Companion.MICROPHONE_ENFORCEMENT
+import me.oddlyoko.vocaboom.network.MicrophoneStatusPayload
+import me.oddlyoko.vocaboom.network.SpokenItemPayload
+import me.oddlyoko.vocaboom.network.TeamActionPayload
+import me.oddlyoko.vocaboom.network.TeamChatPayload
+import me.oddlyoko.vocaboom.network.TeamPingPayload
+import me.oddlyoko.vocaboom.network.TeamStatePayload
+import me.oddlyoko.vocaboom.team.TeamChatManager
+import me.oddlyoko.vocaboom.team.TeamManager
+import me.oddlyoko.vocaboom.team.TeamPingManager
+import me.oddlyoko.vocaboom.team.TeamRadio
+import me.oddlyoko.vocaboom.team.base.BaseScanner
+import me.oddlyoko.vocaboom.team.base.TeamClaimManager
+import me.oddlyoko.vocaboom.voicechat.VocaboomVoiceChatPlugin
+import net.fabricmc.api.ModInitializer
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking
+import net.minecraft.network.chat.Component
+import net.minecraft.server.MinecraftServer
+import net.minecraft.server.level.ServerPlayer
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
+
+object Vocaboom : ModInitializer {
+    const val MOD_ID = "vocaboom"
+    val LOGGER: Logger = LoggerFactory.getLogger(MOD_ID)
+    private var teamSyncTicks = 0
+
+    override fun onInitialize() {
+        ModContent.initialize()
+        VocaboomConfig.load()
+        ServerDictionary.load()
+        TeamClaimManager.initialize()
+        TeamChatManager.initialize()
+        BaseScanner.initialize()
+        TeamRadio.initialize()
+        PayloadTypeRegistry.playC2S().register(SpokenItemPayload.ID, SpokenItemPayload.CODEC)
+        PayloadTypeRegistry.playC2S().register(ManagerSettingsPayload.ID, ManagerSettingsPayload.CODEC)
+        PayloadTypeRegistry.playS2C().register(ManagerSettingsPayload.ID, ManagerSettingsPayload.CODEC)
+        PayloadTypeRegistry.playC2S().register(MicrophoneStatusPayload.ID, MicrophoneStatusPayload.CODEC)
+        PayloadTypeRegistry.playS2C().register(MicrophoneStatusPayload.ID, MicrophoneStatusPayload.CODEC)
+        PayloadTypeRegistry.playS2C().register(AdminStatePayload.ID, AdminStatePayload.CODEC)
+        PayloadTypeRegistry.playS2C().register(DictionarySyncPayload.ID, DictionarySyncPayload.CODEC)
+        PayloadTypeRegistry.playC2S().register(DictionaryUpdatePayload.ID, DictionaryUpdatePayload.CODEC)
+        PayloadTypeRegistry.playS2C().register(TeamStatePayload.ID, TeamStatePayload.CODEC)
+        PayloadTypeRegistry.playC2S().register(TeamActionPayload.ID, TeamActionPayload.CODEC)
+        PayloadTypeRegistry.playC2S().register(TeamChatPayload.ID, TeamChatPayload.CODEC)
+        PayloadTypeRegistry.playS2C().register(TeamChatPayload.ID, TeamChatPayload.CODEC)
+        PayloadTypeRegistry.playS2C().register(TeamPingPayload.ID, TeamPingPayload.CODEC)
+        ServerPlayNetworking.registerGlobalReceiver(SpokenItemPayload.ID) { payload, context ->
+            context.server().execute { SpokenTargets.handle(context.player(), payload) }
+        }
+        ServerPlayNetworking.registerGlobalReceiver(ManagerSettingsPayload.ID) { payload, context ->
+            context.server().execute { updateManagerSettings(context.player(), payload) }
+        }
+        ServerPlayNetworking.registerGlobalReceiver(MicrophoneStatusPayload.ID) { payload, context ->
+            context.server().execute { MicrophoneEnforcementManager.updateStatus(context.player(), payload) }
+        }
+        ServerPlayNetworking.registerGlobalReceiver(DictionaryUpdatePayload.ID) { payload, context ->
+            context.server().execute { updateDictionary(context.player(), payload) }
+        }
+        ServerPlayNetworking.registerGlobalReceiver(TeamActionPayload.ID) { payload, context ->
+            context.server().execute { updateTeams(context.player(), payload) }
+        }
+        ServerPlayNetworking.registerGlobalReceiver(TeamChatPayload.ID) { payload, context ->
+            context.server().execute { TeamChatManager.sendToTeam(context.player(), payload.message) }
+        }
+        ServerPlayConnectionEvents.JOIN.register { handler, _, server ->
+            server.execute {
+                sendSettings(handler.player)
+                sendManagementState(handler.player)
+                broadcastTeams(server)
+                TeamPingManager.syncRallies(server)
+                MicrophoneEnforcementManager.playerJoined(handler.player)
+            }
+        }
+        ServerPlayConnectionEvents.DISCONNECT.register { handler, server ->
+            server.execute {
+                MicrophoneEnforcementManager.playerLeft(handler.player)
+                server.execute { broadcastTeams(server) }
+            }
+        }
+        ServerTickEvents.END_SERVER_TICK.register(LoadedChunkPurgeManager::tick)
+        ServerTickEvents.END_SERVER_TICK.register { server ->
+            MicrophoneEnforcementManager.tick(server, VocaboomConfig.enabled(MICROPHONE_ENFORCEMENT))
+        }
+        ServerTickEvents.END_SERVER_TICK.register { server ->
+            if (++teamSyncTicks >= 20) {
+                teamSyncTicks = 0
+                broadcastTeams(server)
+            }
+        }
+    }
+
+    private fun updateManagerSettings(player: ServerPlayer, payload: ManagerSettingsPayload) {
+        if (!canManage(player)) {
+            player.displayClientMessage(Component.literal("§c[Vocaboom] Droits opérateur requis pour modifier les règles serveur."), false)
+            sendSettings(player)
+        } else {
+            VocaboomConfig.apply(payload)
+            for (target in player.server.playerList.players) {
+                sendSettings(target)
+            }
+            player.displayClientMessage(Component.literal("§d[Vocaboom] §fRéglages du gestionnaire enregistrés."), false)
+        }
+    }
+
+    private fun updateDictionary(player: ServerPlayer, payload: DictionaryUpdatePayload) {
+        if (!canManage(player)) {
+            player.displayClientMessage(Component.literal("§c[Vocaboom] Droits opérateur requis pour modifier le dictionnaire."), false)
+            sendDictionary(player)
+        } else {
+            val result = ServerDictionary.replaceFromJson(payload.json)
+            val prefix = if (result.success) "§d[Vocaboom] §f" else "§c[Vocaboom] "
+            player.displayClientMessage(Component.literal("$prefix${result.message}"), false)
+            if (result.success) {
+                for (target in player.server.playerList.players) {
+                    sendDictionary(target)
+                }
+            } else {
+                sendDictionary(player)
+            }
+        }
+    }
+
+    private fun updateTeams(player: ServerPlayer, payload: TeamActionPayload) {
+        val result = TeamManager.apply(player.server, player, payload)
+        val prefix = if (result.success) "§d[Équipe] §f" else "§c[Équipe] "
+        player.displayClientMessage(Component.literal("$prefix${result.message}"), false)
+        if (result.success) {
+            VocaboomVoiceChatPlugin.syncTeams(player.server)
+            VocaboomVoiceChatPlugin.removeTeamGroup(result.removedTeam)
+            broadcastTeams(player.server)
+            TeamPingManager.syncRallies(player.server)
+        } else {
+            sendTeams(player)
+        }
+    }
+
+    private fun canManage(player: ServerPlayer): Boolean = player.server.isSingleplayer || player.hasPermissions(2)
+
+    private fun sendSettings(player: ServerPlayer) {
+        if (ServerPlayNetworking.canSend(player, ManagerSettingsPayload.ID)) {
+            ServerPlayNetworking.send(player, VocaboomConfig.payload())
+        }
+    }
+
+    private fun sendManagementState(player: ServerPlayer) {
+        if (ServerPlayNetworking.canSend(player, AdminStatePayload.ID)) {
+            ServerPlayNetworking.send(player, AdminStatePayload(canManage(player)))
+        }
+        sendDictionary(player)
+        sendTeams(player)
+    }
+
+    private fun sendDictionary(player: ServerPlayer) {
+        if (ServerPlayNetworking.canSend(player, DictionarySyncPayload.ID)) {
+            ServerPlayNetworking.send(player, DictionarySyncPayload(ServerDictionary.json()))
+        }
+    }
+
+    private fun sendTeams(player: ServerPlayer) {
+        if (ServerPlayNetworking.canSend(player, TeamStatePayload.ID)) {
+            ServerPlayNetworking.send(player, TeamStatePayload(TeamManager.stateJson(player.server, player)))
+        }
+    }
+
+    fun broadcastTeams(server: MinecraftServer) {
+        for (target in server.playerList.players) {
+            sendTeams(target)
+        }
+    }
+}

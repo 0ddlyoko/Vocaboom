@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "facing=north,tier=1": {"model":"vocaboom:block/claim_standard_tier_1"},
+    "facing=east,tier=1":  {"model":"vocaboom:block/claim_standard_tier_1","y":90,"uvlock":true},
+    "facing=south,tier=1": {"model":"vocaboom:block/claim_standard_tier_1","y":180,"uvlock":true},
+    "facing=west,tier=1":  {"model":"vocaboom:block/claim_standard_tier_1","y":270,"uvlock":true},
+    "facing=north,tier=2": {"model":"vocaboom:block/claim_standard_tier_2"},
+    "facing=east,tier=2":  {"model":"vocaboom:block/claim_standard_tier_2","y":90,"uvlock":true},
+    "facing=south,tier=2": {"model":"vocaboom:block/claim_standard_tier_2","y":180,"uvlock":true},
+    "facing=west,tier=2":  {"model":"vocaboom:block/claim_standard_tier_2","y":270,"uvlock":true},
+    "facing=north,tier=3": {"model":"vocaboom:block/claim_standard_tier_3"},
+    "facing=east,tier=3":  {"model":"vocaboom:block/claim_standard_tier_3","y":90,"uvlock":true},
+    "facing=south,tier=3": {"model":"vocaboom:block/claim_standard_tier_3","y":180,"uvlock":true},
+    "facing=west,tier=3":  {"model":"vocaboom:block/claim_standard_tier_3","y":270,"uvlock":true}
+  }
+}

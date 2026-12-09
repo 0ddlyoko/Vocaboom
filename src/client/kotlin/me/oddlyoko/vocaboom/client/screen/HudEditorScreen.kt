@@ -1,0 +1,268 @@
+package me.oddlyoko.vocaboom.client.screen
+
+import me.oddlyoko.vocaboom.client.hud.HudPreferences
+import me.oddlyoko.vocaboom.client.hud.TeamBaseHud
+import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.gui.screens.Screen
+import net.minecraft.network.chat.Component
+import kotlin.math.max
+import kotlin.math.min
+
+internal class HudEditorScreen(private val parent: Screen) : Screen(Component.literal("Éditeur du HUD")) {
+    private var selected = HudPreferences.Element.RALLY
+    private var dragging: HudPreferences.Element? = null
+    private var dragOffsetX = 0.0
+    private var dragOffsetY = 0.0
+    private var grid = true
+
+    override fun isPauseScreen(): Boolean = false
+
+    override fun renderBlurredBackground(delta: Float) {}
+
+    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+        super.render(context, mouseX, mouseY, delta)
+        if (grid) {
+            drawGrid(context)
+        }
+        for (element in HudPreferences.Element.entries) {
+            TeamBaseHud.renderEditorPreview(context, element, element == selected)
+        }
+        drawTopBar(context, mouseX, mouseY)
+        drawBottomBar(context, mouseX, mouseY)
+    }
+
+    private fun drawGrid(context: GuiGraphics) {
+        val gridColor = 406801767
+        val strongColor = 809454951
+        val bottom = height - bottomHeight()
+        for (x in width / 2 until width step 20) {
+            context.fill(x, 34, x + 1, bottom, if (x == width / 2) strongColor else gridColor)
+        }
+        for (x in width / 2 - 20 downTo 1 step 20) {
+            context.fill(x, 34, x + 1, bottom, gridColor)
+        }
+        for (y in height / 2 until bottom step 20) {
+            context.fill(0, y, width, y + 1, if (y == height / 2) strongColor else gridColor)
+        }
+        for (y in height / 2 - 20 downTo 35 step 20) {
+            context.fill(0, y, width, y + 1, gridColor)
+        }
+    }
+
+    private fun drawTopBar(context: GuiGraphics, mouseX: Int, mouseY: Int) {
+        context.fill(0, 0, width, 34, BAR)
+        context.fill(0, 33, width, 34, PURPLE)
+        context.drawString(font, "ÉDITEUR HUD", 10, 7, WHITE)
+        context.drawString(font, "Glissez un élément · molette = taille · clic droit = afficher/masquer", 10, 20, MUTED)
+        drawButton(context, max(6, width - 166), 7, 76, 20, if (grid) "GRILLE ON" else "GRILLE OFF", mouseX, mouseY, CYAN)
+        drawButton(context, max(86, width - 84), 7, 76, 20, "TERMINÉ", mouseX, mouseY, PURPLE)
+    }
+
+    private fun drawBottomBar(context: GuiGraphics, mouseX: Int, mouseY: Int) {
+        val layout = bottomLayout()
+        context.fill(0, layout.y, width, height, BAR)
+        context.fill(0, layout.y, width, layout.y + 1, PURPLE)
+        var x = layout.moduleX
+        val gap = 3
+        for (element in HudPreferences.Element.entries) {
+            val active = element == selected
+            drawButton(context, x, layout.moduleY, layout.moduleW, 22, element.label, mouseX, mouseY, if (active) element.color else BORDER)
+            x += layout.moduleW + gap
+        }
+        val setting = HudPreferences.get(selected)
+        val controlsX = layout.controlsX
+        val controlsY = layout.controlsY
+        drawButton(context, controlsX, controlsY, 42, 22, "−", mouseX, mouseY, CYAN)
+        context.drawCenteredString(font, "${Math.round(setting.scale * 100.0f)}%", controlsX + 69, controlsY + 7, WHITE)
+        drawButton(context, controlsX + 96, controlsY, 42, 22, "+", mouseX, mouseY, CYAN)
+        drawButton(
+            context, controlsX + 143, controlsY, 76, 22, if (setting.visible) "VISIBLE" else "MASQUÉ",
+            mouseX, mouseY, if (setting.visible) selected.color else MUTED,
+        )
+        drawButton(context, controlsX + 224, controlsY, 69, 22, "RESET", mouseX, mouseY, PURPLE)
+    }
+
+    private fun drawButton(context: GuiGraphics, x: Int, y: Int, w: Int, h: Int, label: String, mouseX: Int, mouseY: Int, accent: Int) {
+        val hover = inside(mouseX.toDouble(), mouseY.toDouble(), x, y, w, h)
+        context.fill(x, y, x + w, y + h, if (hover) SURFACE else -1206905050)
+        context.fill(x, y + h - 1, x + w, y + h, if (hover) accent else BORDER)
+        context.drawCenteredString(font, trim(label, w - 6), x + w / 2, y + max(6, (h - 8) / 2), if (hover) accent else WHITE)
+    }
+
+    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+        if (inside(mouseX, mouseY, max(6, width - 166), 7, 76, 20)) {
+            if (button == 0) {
+                grid = !grid
+            }
+            return true
+        }
+        if (inside(mouseX, mouseY, max(86, width - 84), 7, 76, 20)) {
+            if (button == 0) {
+                onClose()
+            }
+            return true
+        }
+        val layout = bottomLayout()
+        var x = layout.moduleX
+        val gap = 3
+        for (element in HudPreferences.Element.entries) {
+            if (inside(mouseX, mouseY, x, layout.moduleY, layout.moduleW, 22)) {
+                if (button == 0) {
+                    selected = element
+                }
+                return true
+            }
+            x += layout.moduleW + gap
+        }
+        val controlsX = layout.controlsX
+        val controlsY = layout.controlsY
+        if (inside(mouseX, mouseY, controlsX, controlsY, 42, 22)) {
+            if (button == 0) {
+                adjustScale(-0.05f)
+            }
+            return true
+        }
+        if (inside(mouseX, mouseY, controlsX + 96, controlsY, 42, 22)) {
+            if (button == 0) {
+                adjustScale(0.05f)
+            }
+            return true
+        }
+        if (inside(mouseX, mouseY, controlsX + 143, controlsY, 76, 22)) {
+            if (button == 0) {
+                toggleSelected()
+            }
+            return true
+        }
+        if (inside(mouseX, mouseY, controlsX + 224, controlsY, 69, 22)) {
+            if (button == 0) {
+                HudPreferences.reset(selected)
+            }
+            return true
+        }
+        for (element in HudPreferences.Element.entries.reversed()) {
+            val bounds = TeamBaseHud.editorBounds(element)
+            if (bounds.contains(mouseX, mouseY)) {
+                selected = element
+                if (button == 1) {
+                    toggleSelected()
+                } else if (button == 0) {
+                    dragging = element
+                    dragOffsetX = mouseX - bounds.centerX
+                    dragOffsetY = mouseY - bounds.centerY
+                }
+                return true
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button)
+    }
+
+    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
+        val element = dragging
+        if (button == 0 && element != null) {
+            val x = ((mouseX - dragOffsetX) / max(1.0, width.toDouble())).toFloat()
+            val y = ((mouseY - dragOffsetY) / max(1.0, height.toDouble())).toFloat()
+            HudPreferences.setPosition(element, x, y)
+            return true
+        }
+        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+    }
+
+    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+        if (button == 0 && dragging != null) {
+            dragging = null
+            HudPreferences.save()
+            return true
+        }
+        return super.mouseReleased(mouseX, mouseY, button)
+    }
+
+    override fun mouseScrolled(mouseX: Double, mouseY: Double, horizontalAmount: Double, verticalAmount: Double): Boolean {
+        if (verticalAmount != 0.0) {
+            adjustScale(if (verticalAmount > 0.0) 0.05f else -0.05f)
+            return true
+        }
+        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount)
+    }
+
+    override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
+        if (keyCode == 82) {
+            HudPreferences.reset(selected)
+            return true
+        }
+        if (keyCode == 86) {
+            toggleSelected()
+            return true
+        }
+        val step = if ((modifiers and 1) != 0) 0.001f else 0.005f
+        val setting = HudPreferences.get(selected)
+        if (keyCode != 263 && keyCode != 262 && keyCode != 265 && keyCode != 264) {
+            return super.keyPressed(keyCode, scanCode, modifiers)
+        }
+        val x = setting.x + when (keyCode) {
+            263 -> -step
+            262 -> step
+            else -> 0.0f
+        }
+        val y = setting.y + when (keyCode) {
+            265 -> -step
+            264 -> step
+            else -> 0.0f
+        }
+        HudPreferences.setPosition(selected, x, y)
+        HudPreferences.save()
+        return true
+    }
+
+    override fun onClose() {
+        HudPreferences.save()
+        minecraft?.setScreen(parent)
+    }
+
+    private fun adjustScale(amount: Float) {
+        HudPreferences.setScale(selected, HudPreferences.get(selected).scale + amount)
+    }
+
+    private fun toggleSelected() {
+        val setting = HudPreferences.get(selected)
+        HudPreferences.setVisible(selected, !setting.visible)
+    }
+
+    private fun bottomHeight(): Int = if (width < 600) 66 else 38
+
+    private fun bottomLayout(): BottomLayout {
+        val y = height - bottomHeight()
+        val gap = 3
+        val count = HudPreferences.Element.entries.size
+        if (width < 600) {
+            val moduleX = 7
+            val moduleW = max(42, (width - 14 - gap * (count - 1)) / count)
+            val controlsX = max(3, (width - 293) / 2)
+            return BottomLayout(y, moduleX, y + 7, moduleW, controlsX, y + 36)
+        }
+        val moduleX = 7
+        val available = width - 312
+        val moduleW = max(42, min(112, (available - gap * (count - 1)) / count))
+        val modulesRight = moduleX + count * moduleW + gap * (count - 1)
+        val controlsX = max(modulesRight + 4, width - 300)
+        return BottomLayout(y, moduleX, y + 8, moduleW, controlsX, y + 8)
+    }
+
+    private fun trim(text: String, maxWidth: Int): String =
+        if (font.width(text) <= maxWidth) text else "${font.plainSubstrByWidth(text, max(1, maxWidth - 8))}…"
+
+    private data class BottomLayout(val y: Int, val moduleX: Int, val moduleY: Int, val moduleW: Int, val controlsX: Int, val controlsY: Int)
+
+    companion object {
+        private const val BAR = -402191854
+        private const val SURFACE = -401268942
+        private const val BORDER = -13352097
+        private const val PURPLE = -6126081
+        private const val CYAN = -11936301
+        private const val WHITE = -1117185
+        private const val MUTED = -7760209
+
+        private fun inside(mouseX: Double, mouseY: Double, x: Int, y: Int, w: Int, h: Int): Boolean =
+            mouseX >= x.toDouble() && mouseX < (x + w).toDouble() && mouseY >= y.toDouble() && mouseY < (y + h).toDouble()
+    }
+}

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "vocaboom",
+  "version": "${version}",
+  "name": "Vocaboom",
+  "description": "Dis le nom d'un bloc, d'un objet ou d'une créature : il disparaît. Avec équipes, bases protégées, ralliements, chat d'équipe et détecteur de bases.",
+  "authors": [
+    "oddlyoko"
+  ],
+  "license": "MIT",
+  "icon": "assets/vocaboom/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      { "adapter": "kotlin", "value": "me.oddlyoko.vocaboom.Vocaboom" }
+    ],
+    "client": [
+      { "adapter": "kotlin", "value": "me.oddlyoko.vocaboom.client.VocaboomClient" }
+    ],
+    "voicechat": [
+      { "adapter": "kotlin", "value": "me.oddlyoko.vocaboom.voicechat.VocaboomVoiceChatPlugin" }
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.14",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*",
+    "fabric-language-kotlin": ">=1.13.14+kotlin.2.4.20",
+    "voicechat_api": ">=2.6.0"
+  }
+}

@@ -1,0 +1,275 @@
+package me.oddlyoko.vocaboom.client.language
+
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import me.oddlyoko.vocaboom.Vocaboom
+import me.oddlyoko.vocaboom.client.ManagerClientState
+import me.oddlyoko.vocaboom.destruction.VariantFamilies
+import net.minecraft.client.Minecraft
+import net.minecraft.core.registries.BuiltInRegistries
+import net.minecraft.core.registries.Registries
+import net.minecraft.resources.ResourceLocation
+import net.minecraft.world.item.BlockItem
+import net.minecraft.world.item.Items
+import net.minecraft.world.item.alchemy.Potion
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.util.Optional
+import kotlin.math.min
+
+internal class LanguageItemMatcher {
+    private val byLanguage = LinkedHashMap<String, HashMap<String, Target>>()
+    private var customAliases: List<ManagerClientState.DictionaryEntry> = listOf()
+
+    fun rebuild(client: Minecraft) {
+        byLanguage.clear()
+        for (pack in LanguagePackManager.activePacks()) {
+            val aliases = HashMap<String, Target>()
+            byLanguage[pack.id] = aliases
+            val translations = loadTranslations(client, pack.id)
+            registerMinecraftRegistry(client, pack.id, translations, aliases)
+            loadPackDictionary(pack, aliases)
+            loadCustomDictionary(pack.id, aliases)
+        }
+    }
+
+    fun setCustomAliases(entries: List<ManagerClientState.DictionaryEntry>, client: Minecraft) {
+        customAliases = entries.toList()
+        rebuild(client)
+    }
+
+    fun match(language: String, recognizedText: String): Optional<Match> {
+        val aliases = byLanguage[language]
+        if (aliases.isNullOrEmpty()) return Optional.empty()
+        val normalized = normalize(recognizedText)
+        val best = aliases.entries
+            .filter { RecognitionText.containsAlias(normalized, it.key) }
+            .maxByOrNull { it.key.length }
+            ?: return Optional.empty()
+        return Optional.of(Match(best.value.type, best.value.id, best.key, language))
+    }
+
+    private fun registerMinecraftRegistry(client: Minecraft, language: String, translations: JsonObject, aliases: MutableMap<String, Target>) {
+        val tokens = HashMap<String, Target>()
+        val ambiguous = HashSet<String>()
+        for (item in BuiltInRegistries.ITEM) {
+            val id = BuiltInRegistries.ITEM.getKey(item)
+            val target = if (item is BlockItem) Target("block", id) else Target("item", id)
+            addTranslated(translations, item.descriptionId, target, aliases, tokens, ambiguous)
+            if (language == "en_us") {
+                addAlias(id.path.replace('_', ' '), target, aliases)
+            }
+        }
+        for (block in BuiltInRegistries.BLOCK) {
+            val id = BuiltInRegistries.BLOCK.getKey(block)
+            if (!BuiltInRegistries.ITEM.containsKey(id) || BuiltInRegistries.ITEM.get(id) !is BlockItem) {
+                val target = Target("block", id)
+                addTranslated(translations, block.descriptionId, target, aliases, tokens, ambiguous)
+                if (language == "en_us") {
+                    addAlias(id.path.replace('_', ' '), target, aliases)
+                }
+            }
+        }
+        for (type in BuiltInRegistries.ENTITY_TYPE) {
+            val id = BuiltInRegistries.ENTITY_TYPE.getKey(type)
+            if (id != ResourceLocation.fromNamespaceAndPath("minecraft", "player")) {
+                val target = Target("entity", id)
+                addTranslated(translations, type.descriptionId, target, aliases, tokens, ambiguous)
+                if (language == "en_us") {
+                    addAlias(id.path.replace('_', ' '), target, aliases)
+                }
+            }
+        }
+        registerPotions(client, language, translations, aliases, tokens, ambiguous)
+        tokens.forEach { (token, target) ->
+            if (token !in ambiguous) {
+                aliases.putIfAbsent(token, target)
+            }
+        }
+    }
+
+    private fun registerPotions(
+        client: Minecraft,
+        language: String,
+        translations: JsonObject,
+        aliases: MutableMap<String, Target>,
+        tokens: MutableMap<String, Target>,
+        ambiguous: MutableSet<String>,
+    ) {
+        val level = client.level ?: return
+        val registry = level.registryAccess().registryOrThrow(Registries.POTION)
+        val forms = listOf(Items.POTION, Items.SPLASH_POTION, Items.LINGERING_POTION, Items.TIPPED_ARROW)
+        for (entry in registry.holders().toList()) {
+            val location = entry.unwrapKey().map { it.location() }.orElse(null) ?: continue
+            val id = VariantFamilies.potionFamilyId(location)
+            val target = Target("potion", id)
+            for (form in forms) {
+                val key = Potion.getName(Optional.of(entry), "${form.descriptionId}.effect.")
+                addTranslated(translations, key, target, aliases, tokens, ambiguous)
+            }
+            if (language == "en_us") {
+                addAlias(id.path.replace('_', ' '), target, aliases)
+            }
+        }
+    }
+
+    private fun loadCustomDictionary(language: String, aliases: MutableMap<String, Target>) {
+        for (entry in customAliases) {
+            if (entry.language == "all" || entry.language == language) {
+                val id = ResourceLocation.tryParse(entry.id)
+                if (id != null && valid(entry.type, id)) {
+                    addAlias(entry.alias, target(entry.type, id), aliases)
+                }
+            }
+        }
+    }
+
+    private data class Target(val type: String, val id: ResourceLocation)
+
+    data class Match(val type: String, val id: ResourceLocation, val alias: String, val language: String)
+
+    companion object {
+        private fun addTranslated(
+            translations: JsonObject,
+            key: String,
+            target: Target,
+            aliases: MutableMap<String, Target>,
+            tokens: MutableMap<String, Target>,
+            ambiguous: MutableSet<String>,
+        ) {
+            if (translations.has(key)) {
+                val translated = translations.get(key).asString
+                addAlias(translated, target, aliases)
+                collectTokens(translated, target, tokens, ambiguous)
+            }
+        }
+
+        private fun collectTokens(text: String, target: Target, candidates: MutableMap<String, Target>, ambiguous: MutableSet<String>) {
+            val stopWords = setOf(
+                "block", "bloc", "blocs", "with", "without", "from", "pour", "avec", "sans", "dans",
+                "sous", "dessus", "the", "des", "une", "les", "sur", "par", "vers",
+            )
+            val words = normalize(text).split(" ")
+            for (word in words) {
+                if (word.length >= 4 && word !in stopWords) {
+                    val previous = candidates.putIfAbsent(word, target)
+                    if (previous != null && previous != target) {
+                        ambiguous.add(word)
+                    }
+                }
+            }
+            for (size in 2..min(3, words.size)) {
+                for (start in 0..words.size - size) {
+                    val phrase = words.subList(start, start + size).joinToString(" ")
+                    if (phrase.length >= 7) {
+                        val previous = candidates.putIfAbsent(phrase, target)
+                        if (previous != null && previous != target) {
+                            ambiguous.add(phrase)
+                        }
+                    }
+                }
+            }
+        }
+
+        /** Loads the pack's `dictionary.json`; a malformed entry is logged and skipped instead of dropping the rest. */
+        private fun loadPackDictionary(pack: LanguagePackManager.ActivePack, aliases: MutableMap<String, Target>) {
+            val entries = try {
+                Files.newBufferedReader(pack.dictionary, StandardCharsets.UTF_8).use { JsonParser.parseReader(it).asJsonObject.getAsJsonArray("aliases") }
+            } catch (exception: Exception) {
+                Vocaboom.LOGGER.warn("Dictionnaire illisible : {}", pack.dictionary, exception)
+                return
+            }
+            entries.forEachIndexed { index, element ->
+                try {
+                    val entry = element.asJsonObject
+                    val type = entry.get("type").asString
+                    val id = ResourceLocation.tryParse(entry.get("target").asString)
+                    if (id != null && valid(type, id)) {
+                        val target = target(type, id)
+                        entry.getAsJsonArray("words").forEach { addAlias(it.asString, target, aliases) }
+                    }
+                } catch (exception: Exception) {
+                    Vocaboom.LOGGER.warn("Entrée n°{} ignorée dans {} : {}", index + 1, pack.dictionary, exception.toString())
+                }
+            }
+        }
+
+        /** Potions are grouped by family; family targets always live in our namespace, whatever the pack wrote. */
+        private fun target(type: String, id: ResourceLocation): Target = Target(
+            type,
+            when (type) {
+                "potion" -> VariantFamilies.potionFamilyId(id)
+                "family" -> ResourceLocation.fromNamespaceAndPath(Vocaboom.MOD_ID, id.path)
+                else -> id
+            },
+        )
+
+        private fun valid(type: String, id: ResourceLocation): Boolean = when (type) {
+            "item" -> BuiltInRegistries.ITEM.containsKey(id)
+            "block" -> BuiltInRegistries.BLOCK.containsKey(id)
+            "entity" -> BuiltInRegistries.ENTITY_TYPE.containsKey(id) && id != ResourceLocation.fromNamespaceAndPath("minecraft", "player")
+            "potion" -> id.namespace == "minecraft"
+            "family" -> true
+            else -> false
+        }
+
+        private fun addAlias(text: String, target: Target, aliases: MutableMap<String, Target>) {
+            val normalized = normalize(text)
+            if (RecognitionText.isUsableAlias(normalized)) {
+                aliases[normalized] = target
+            }
+        }
+
+        private fun loadTranslations(client: Minecraft, language: String): JsonObject {
+            try {
+                val resource = client.resourceManager.getResource(ResourceLocation.fromNamespaceAndPath("minecraft", "lang/$language.json"))
+                if (resource.isPresent) {
+                    return resource.get().openAsReader().use { JsonParser.parseReader(it).asJsonObject }
+                }
+            } catch (ignored: Exception) {
+            }
+            return JsonObject()
+        }
+
+        fun activeDictionaryRows(): List<Array<String>> {
+            val result = ArrayList<Array<String>>()
+            for (pack in LanguagePackManager.activePacks()) {
+                try {
+                    Files.newBufferedReader(pack.dictionary, StandardCharsets.UTF_8).use { reader ->
+                        for (element in JsonParser.parseReader(reader).asJsonObject.getAsJsonArray("aliases")) {
+                            val entry = element.asJsonObject
+                            val words = entry.getAsJsonArray("words").map { it.asString }
+                            result.add(
+                                arrayOf(
+                                    words.joinToString(" · "),
+                                    "${pack.id.uppercase()} · ${entry.get("type").asString} · ${entry.get("target").asString}",
+                                ),
+                            )
+                        }
+                    }
+                } catch (ignored: Exception) {
+                }
+            }
+            return result
+        }
+
+        fun potionDictionaryEntries(client: Minecraft): List<Array<String>> {
+            val result = ArrayList<Array<String>>()
+            val level = client.level ?: return result
+            for (pack in LanguagePackManager.activePacks()) {
+                val translations = loadTranslations(client, pack.id)
+                val registry = level.registryAccess().registryOrThrow(Registries.POTION)
+                for (entry in registry.holders().toList()) {
+                    val id = entry.unwrapKey().map { it.location() }.orElse(null) ?: continue
+                    val key = Potion.getName(Optional.of(entry), "${Items.POTION.descriptionId}.effect.")
+                    if (translations.has(key)) {
+                        result.add(arrayOf(translations.get(key).asString, "${pack.id.uppercase()} · Potion · $id"))
+                    }
+                }
+            }
+            return result
+        }
+
+        private fun normalize(value: String): String = RecognitionText.normalize(value)
+    }
+}
