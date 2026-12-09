@@ -29,6 +29,7 @@ import me.oddlyoko.vocaboom.team.base.BaseScanner
 import me.oddlyoko.vocaboom.team.base.TeamClaimManager
 import me.oddlyoko.vocaboom.voicechat.VocaboomVoiceChatPlugin
 import net.fabricmc.api.ModInitializer
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents
@@ -103,6 +104,10 @@ object Vocaboom : ModInitializer {
                 MicrophoneEnforcementManager.playerLeft(handler.player)
                 server.execute { broadcastTeams(server) }
             }
+        }
+        ServerLifecycleEvents.SERVER_STOPPING.register { server ->
+            MicrophoneEnforcementManager.serverStopping(server)
+            LoadedChunkPurgeManager.serverStopping(server)
         }
         ServerTickEvents.END_SERVER_TICK.register(LoadedChunkPurgeManager::tick)
         ServerTickEvents.END_SERVER_TICK.register { server ->

@@ -33,6 +33,13 @@ object MicrophoneEnforcementManager {
         }
     }
 
+    /** Removes every trap cobweb before the worlds are saved: queued disconnect tasks no longer run once the server stops. */
+    fun serverStopping(server: MinecraftServer) {
+        COBWEBS.forEach { removeCobweb(server, it) }
+        COBWEBS.clear()
+        PLAYERS.clear()
+    }
+
     fun playerLeft(player: ServerPlayer) {
         PLAYERS.remove(player.uuid)
         removeCobwebs(player.level().server, player.uuid)

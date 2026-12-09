@@ -40,6 +40,11 @@ object LoadedChunkPurgeManager {
         }
     }
 
+    /** Drops pending purges, which hold the stopping server and its worlds. */
+    fun serverStopping(server: MinecraftServer) {
+        JOBS.remove(server)
+    }
+
     fun tick(server: MinecraftServer) {
         val jobs = JOBS[server]
         if (jobs.isNullOrEmpty()) {
