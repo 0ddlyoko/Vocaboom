@@ -255,6 +255,21 @@
     {"words": ["pancarte en sapin murale"], "type": "block", "target": "minecraft:spruce_wall_sign"},
     {"words": ["briques de pierre", "brique de pierre", "stone bricks"], "type": "block", "target": "minecraft:stone_bricks"},
     {"words": ["pancarte suspendue biscornue murale"], "type": "block", "target": "minecraft:warped_wall_hanging_sign"},
-    {"words": ["pancarte biscornue murale"], "type": "block", "target": "minecraft:warped_wall_sign"}
+    {"words": ["pancarte biscornue murale"], "type": "block", "target": "minecraft:warped_wall_sign"},
+    {"words": ["beau", "beaux", "haut", "hauts", "oh", "eaux"], "type": "block", "target": "minecraft:water"},
+    {"words": ["vert", "verte", "verts", "vers", "ver", "verres"], "type": "family", "target": "vocaboom:glass"},
+    {"words": ["fers"], "type": "block", "target": "minecraft:iron_ore"},
+    {"words": ["hors", "ors"], "type": "block", "target": "minecraft:gold_ore"},
+    {"words": ["terres", "taire"], "type": "family", "target": "vocaboom:dirt"},
+    {"words": ["boit"], "type": "family", "target": "vocaboom:wood"},
+    {"words": ["pin", "pins", "peint", "pains"], "type": "item", "target": "minecraft:bread"},
+    {"words": ["sot", "sots", "saut", "sauts", "sceau"], "type": "family", "target": "vocaboom:buckets"},
+    {"words": ["lie", "lis"], "type": "family", "target": "vocaboom:beds"},
+    {"words": ["cuire"], "type": "item", "target": "minecraft:leather"},
+    {"words": ["paume", "paumes"], "type": "item", "target": "minecraft:apple"},
+    {"words": ["sel"], "type": "item", "target": "minecraft:saddle"},
+    {"words": ["blés", "bled"], "type": "item", "target": "minecraft:wheat"},
+    {"words": ["houx"], "type": "family", "target": "vocaboom:hoes"},
+    {"words": ["chas"], "type": "entity", "target": "minecraft:cat"}
   ]
 }
