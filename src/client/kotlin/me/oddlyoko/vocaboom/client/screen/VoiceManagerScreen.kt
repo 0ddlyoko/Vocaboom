@@ -1,5 +1,6 @@
 package me.oddlyoko.vocaboom.client.screen
 
+import me.oddlyoko.vocaboom.Vocaboom
 import me.oddlyoko.vocaboom.client.ManagerClientState
 import me.oddlyoko.vocaboom.client.VocaboomClient
 import me.oddlyoko.vocaboom.client.audio.MicrophonePreferences
@@ -7,6 +8,7 @@ import me.oddlyoko.vocaboom.client.hud.HudPreferences
 import me.oddlyoko.vocaboom.client.language.LanguageItemMatcher
 import me.oddlyoko.vocaboom.client.language.LanguagePackManager
 import me.oddlyoko.vocaboom.network.DictionaryUpdatePayload
+import me.oddlyoko.vocaboom.network.FamiliesUpdatePayload
 import me.oddlyoko.vocaboom.network.ManagerSettingsPayload
 import me.oddlyoko.vocaboom.network.TeamActionPayload
 import me.oddlyoko.vocaboom.network.TeamChatPayload
@@ -15,10 +17,15 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.screens.Screen
+import net.minecraft.core.Registry
 import net.minecraft.core.registries.BuiltInRegistries
+import net.minecraft.core.registries.Registries
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.world.item.Items
+import net.minecraft.world.item.alchemy.Potion
 import java.util.Locale
+import java.util.Optional
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sign
@@ -48,11 +55,29 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
     private var dictionaryEditType = "block"
     private var dictionaryOriginalLanguage = "all"
     private var dictionaryEditLanguage = MicrophonePreferences.primaryLanguage()
+    private var dictionaryOverride = false
+    private var targetScroll = 0
+    private var targetOptionsType = ""
+    private var targetOptions: List<TargetOption> = listOf()
+    private var memberOptions: Map<String, TargetOption>? = null
+    private var builtInFamilies: Map<String, List<String>> = mapOf()
+    private var familySearchField: EditBox? = null
+    private var familyNameField: EditBox? = null
+    private var familyAddField: EditBox? = null
+    private var familyQuery = ""
+    private var familyScroll = 0
+    private var familyMemberScroll = 0
+    private var familyResultScroll = 0
+    private var showFamilyEditor = false
+    private var familyOriginalName: String? = null
+    private var familyEditName = ""
+    private var familyMembers = ArrayList<String>()
 
     override fun isPauseScreen(): Boolean = false
 
     override fun init() {
         dictionaryEntries = buildDictionaryEntries()
+        targetOptionsType = ""
         val l = layout()
         when (tab) {
             Tab.RULES -> {
@@ -87,14 +112,17 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
                         }
                     )
                     targetField = addRenderableWidget(
-                        EditBox(font, editor.x + 12, editor.y + 68, editor.w - 24, 20, Component.literal("ID Minecraft")).apply {
+                        EditBox(font, editor.x + 12, editor.targetY, editor.w - 24, 20, Component.literal("ID Minecraft")).apply {
                             setHint(Component.literal("minecraft:stone"))
                             setMaxLength(80)
                             value = dictionaryEditTarget
+                            setResponder { targetScroll = 0 }
                         }
                     )
                 }
             }
+
+            Tab.FAMILIES -> initFamilies(l)
 
             Tab.TEAMS -> {
                 val teams = teamLayout(l)
@@ -139,6 +167,42 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         return field
     }
 
+    private fun initFamilies(l: Layout) {
+        builtInFamilies = ManagerClientState.builtInFamilies()
+        if (!showFamilyEditor) {
+            val searchW = min(360, l.contentW - 112)
+            familySearchField = addRenderableWidget(
+                EditBox(font, l.contentX + 6, l.contentY + 5, searchW, if (compact()) 18 else 22, Component.literal("Rechercher")).apply {
+                    setHint(Component.literal("Rechercher une famille, un bloc, un tag…"))
+                    value = familyQuery
+                    setResponder {
+                        familyQuery = it
+                        familyScroll = 0
+                    }
+                }
+            )
+            return
+        }
+
+        val f = familyEditorLayout(l)
+        familyNameField = addRenderableWidget(
+            EditBox(font, f.x + 10, f.nameY, f.nameW, 20, Component.literal("Nom de la famille")).apply {
+                setHint(Component.literal("ex. bois_clair"))
+                setMaxLength(32)
+                value = familyEditName
+                setEditable(familyOriginalName == null)
+                setResponder { familyEditName = it }
+            }
+        )
+        familyAddField = addRenderableWidget(
+            EditBox(font, f.rightX, f.columnY + 10, f.columnW, 20, Component.literal("Ajouter")).apply {
+                setHint(Component.literal("Bloc, objet ou #tag…"))
+                setMaxLength(80)
+                setResponder { familyResultScroll = 0 }
+            }
+        )
+    }
+
     override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
         super.render(context, mouseX, mouseY, delta)
         val l = layout()
@@ -157,6 +221,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             Tab.HUD -> drawHud(context, l, mouseX, mouseY)
             Tab.RULES -> drawRules(context, l, mouseX, mouseY)
             Tab.DICTIONARY -> drawDictionary(context, l, mouseX, mouseY)
+            Tab.FAMILIES -> drawFamilies(context, l, mouseX, mouseY)
             Tab.TEAMS -> drawTeams(context, l, mouseX, mouseY)
             Tab.TEAM_CHAT -> drawTeamChat(context, l, mouseX, mouseY)
             Tab.HISTORY -> drawHistory(context, l)
@@ -192,6 +257,15 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
                 }
             }
 
+            tab == Tab.FAMILIES -> {
+                if (showFamilyEditor) {
+                    familyNameField?.render(context, mouseX, mouseY, delta)
+                    familyAddField?.render(context, mouseX, mouseY, delta)
+                } else {
+                    familySearchField?.render(context, mouseX, mouseY, delta)
+                }
+            }
+
             tab == Tab.TEAMS -> {
                 if (ManagerClientState.invite() == null) {
                     teamField?.render(context, mouseX, mouseY, delta)
@@ -212,7 +286,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         val navY = l.y + 76
 
         for ((i, value) in Tab.entries.withIndex()) {
-            val y = navY + i * 38
+            val y = navY + i * navStep(l)
             val selected = tab == value
             val hover = inside(mouseX.toDouble(), mouseY.toDouble(), l.x + 12, y, l.sideW - 25, 29)
             if (selected || hover) {
@@ -595,6 +669,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             panel(context, x, ry, w, rowH - 2, if (hover) SURFACE_2 else SURFACE, if (hover) CYAN else BORDER)
             val custom = entry.size >= 4
             val marker = when {
+                custom && entry[2] == "none" -> RED
                 custom -> GREEN
                 entry[1].startsWith("Famille") -> PURPLE
                 else -> CYAN
@@ -602,8 +677,8 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             context.fill(x + 7, ry + rowH / 2 - 2, x + 12, ry + rowH / 2 + 3, marker)
             context.drawString(font, trim(entry[0], if (compact()) w / 2 - 20 else 210), x + 18, ry + max(5, (rowH - 10) / 2), WHITE)
             context.drawString(font, trim(entry[1], if (compact()) w / 2 - 10 else w - 245), x + (if (compact()) w / 2 else 235), ry + max(5, (rowH - 10) / 2), MUTED)
-            if (custom && canManage && !compact()) {
-                context.drawString(font, "ÉDITER", x + w - 48, ry + max(5, (rowH - 10) / 2), GREEN)
+            if (canManage && !compact() && (custom || hover)) {
+                context.drawString(font, "ÉDITER", x + w - 48, ry + max(5, (rowH - 10) / 2), if (custom) GREEN else MUTED)
             }
         }
 
@@ -616,9 +691,9 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         val e = dictionaryEditorLayout(l)
         context.fill(l.contentX, l.contentY, l.contentX + l.contentW, l.contentY + l.contentH, BG)
         panel(context, e.x, e.y, e.w, e.h, 0xFF111827.toInt(), PURPLE)
-        context.drawString(font, if (dictionaryOriginalAlias.isBlank()) "NOUVEL ALIAS" else "MODIFIER L'ALIAS", e.x + 12, e.y + 10, PURPLE)
+        context.drawString(font, dictionaryEditorTitle(), e.x + 12, e.y + 10, PURPLE)
         context.drawString(font, "Expression reconnue", e.x + 12, e.y + 22, MUTED)
-        context.drawString(font, "Cible Minecraft", e.x + 12, e.y + 59, MUTED)
+        context.drawString(font, trim("Cible · choisissez dans la liste ou saisissez un ID exact", e.w - 24), e.x + 12, e.targetY - 9, MUTED)
         val selectorW = (e.w - 29) / 2
         val typeHover = inside(mouseX.toDouble(), mouseY.toDouble(), e.x + 12, e.typeY, selectorW, 20)
         panel(context, e.x + 12, e.typeY, selectorW, 20, if (typeHover) SURFACE_2 else SURFACE, if (typeHover) CYAN else BORDER)
@@ -627,24 +702,180 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         val languageHover = inside(mouseX.toDouble(), mouseY.toDouble(), languageX, e.typeY, selectorW, 20)
         panel(context, languageX, e.typeY, selectorW, 20, if (languageHover) SURFACE_2 else SURFACE, if (languageHover) PURPLE else BORDER)
         context.drawCenteredString(font, "LANGUE · ${dictionaryEditLanguage.uppercase(Locale.ROOT)}", languageX + selectorW / 2, e.typeY + 6, PURPLE)
-        val gap = 5
-        val buttons = if (dictionaryOriginalAlias.isBlank()) 2 else 3
-        val buttonW = (e.w - 24 - gap * (buttons - 1)) / buttons
-        var bx = e.x + 12
-        editorButton(context, bx, e.buttonY, buttonW, 22, "ENREGISTRER", mouseX, mouseY, GREEN)
-        bx += buttonW + gap
-        if (dictionaryOriginalAlias.isNotBlank()) {
-            editorButton(context, bx, e.buttonY, buttonW, 22, "SUPPRIMER", mouseX, mouseY, RED)
-            bx += buttonW + gap
+        val picker = e.picker()
+        val options = filteredTargetOptions()
+        targetScroll = clampScroll(targetScroll, options.size, picker.visible())
+        drawOptionList(context, picker, options, targetScroll, mouseX, mouseY, highlighted = targetField?.value?.trim())
+        if (options.isEmpty() && picker.visible() > 0) {
+            context.drawString(font, trim("Aucune cible de ce type ne correspond", picker.w - 8), picker.x + 4, picker.y + 3, MUTED)
         }
+        drawEditorButtons(context, e.x + 12, e.buttonY, e.w - 24, dictionaryEditorButtons(), mouseX, mouseY)
+    }
 
-        editorButton(context, bx, e.buttonY, buttonW, 22, "ANNULER", mouseX, mouseY, MUTED)
+    private fun dictionaryEditorTitle(): String = when {
+        dictionaryOriginalAlias.isNotBlank() -> "MODIFIER L'ALIAS"
+        dictionaryOverride -> "REMPLACER OU MASQUER UN MOT"
+        else -> "NOUVEL ALIAS"
+    }
+
+    private fun dictionaryEditorButtons(): List<EditorButton> = buildList {
+        add(EditorButton("ENREGISTRER", GREEN) { saveDictionaryEntry(dictionaryEditType, targetField?.value?.trim() ?: "", "Alias envoyé au serveur") })
+        if (dictionaryOriginalAlias.isNotBlank()) {
+            add(EditorButton("SUPPRIMER", RED) { deleteDictionaryEntry() })
+        }
+        if (dictionaryOverride) {
+            add(EditorButton("MASQUER", PURPLE) { saveDictionaryEntry("none", NONE_TARGET, "Mot masqué · envoyé au serveur") })
+        }
+        add(EditorButton("ANNULER", MUTED) { closeDictionaryEditor() })
+    }
+
+    private fun drawEditorButtons(context: GuiGraphics, x: Int, y: Int, w: Int, buttons: List<EditorButton>, mouseX: Int, mouseY: Int) {
+        val buttonW = editorButtonWidth(w, buttons.size)
+        for ((i, button) in buttons.withIndex()) {
+            editorButton(context, x + i * (buttonW + 5), y, buttonW, 22, button.text, mouseX, mouseY, button.accent)
+        }
+    }
+
+    /** Runs the action of the button under the mouse, if any. */
+    private fun clickEditorButton(mouseX: Double, mouseY: Double, x: Int, y: Int, w: Int, buttons: List<EditorButton>): Boolean {
+        val buttonW = editorButtonWidth(w, buttons.size)
+        val index = buttons.indices.firstOrNull { inside(mouseX, mouseY, x + it * (buttonW + 5), y, buttonW, 22) } ?: return false
+        buttons[index].action()
+        return true
+    }
+
+    private fun editorButtonWidth(w: Int, count: Int): Int = (w - 5 * (count - 1)) / count
+
+    private fun drawOptionList(
+        context: GuiGraphics,
+        box: ListBox,
+        options: List<TargetOption>,
+        scroll: Int,
+        mouseX: Int,
+        mouseY: Int,
+        highlighted: String? = null,
+        removable: Boolean = false,
+    ) {
+        if (box.h < 2) {
+            return
+        }
+        context.fill(box.x, box.y, box.x + box.w, box.y + box.h, 0xFF0B101C.toInt())
+        val textW = box.w - (if (removable) 24 else 8)
+        for (i in 0 until min(box.visible(), options.size - scroll)) {
+            val option = options[i + scroll]
+            val ry = box.y + 1 + i * OPTION_ROW_H
+            if (inside(mouseX.toDouble(), mouseY.toDouble(), box.x, ry, box.w, OPTION_ROW_H)) {
+                context.fill(box.x + 1, ry, box.x + box.w - 1, ry + OPTION_ROW_H, SURFACE_2)
+            }
+            val color = if (option.id == highlighted) CYAN else WHITE
+            if (option.label.isEmpty()) {
+                context.drawString(font, trim(option.id, textW), box.x + 4, ry + 2, color)
+            } else {
+                val labelW = textW / 2
+                context.drawString(font, trim(option.label, labelW - 4), box.x + 4, ry + 2, color)
+                context.drawString(font, trim(option.id, textW - labelW), box.x + 4 + labelW, ry + 2, MUTED)
+            }
+            if (removable) {
+                context.drawString(font, "✕", box.x + box.w - 13, ry + 2, RED)
+            }
+        }
+    }
+
+    private fun optionAt(box: ListBox, mouseX: Double, mouseY: Double, scroll: Int, size: Int): Int {
+        if (!inside(mouseX, mouseY, box.x, box.y + 1, box.w, box.visible() * OPTION_ROW_H)) {
+            return -1
+        }
+        val index = scroll + ((mouseY - box.y - 1) / OPTION_ROW_H).toInt()
+        return if (index < size) index else -1
     }
 
     private fun editorButton(context: GuiGraphics, x: Int, y: Int, w: Int, h: Int, text: String, mouseX: Int, mouseY: Int, accent: Int) {
         val hover = inside(mouseX.toDouble(), mouseY.toDouble(), x, y, w, h)
         panel(context, x, y, w, h, if (hover) SURFACE_2 else SURFACE, if (hover) accent else BORDER)
         context.drawCenteredString(font, text, x + w / 2, y + 7, if (hover) accent else WHITE)
+    }
+
+    private fun drawFamilies(context: GuiGraphics, l: Layout, mouseX: Int, mouseY: Int) {
+        if (showFamilyEditor) {
+            drawFamilyEditor(context, l, mouseX, mouseY)
+            return
+        }
+
+        val x = l.contentX + 6
+        val w = l.contentW - 12
+        val topY = l.contentY + 5
+        val topH = if (compact()) 18 else 22
+        val addW = min(108, max(82, w / 5))
+        val canManage = ManagerClientState.canManage()
+        val addHover = canManage && inside(mouseX.toDouble(), mouseY.toDouble(), x + w - addW, topY, addW, topH)
+        panel(context, x + w - addW, topY, addW, topH, if (addHover) SURFACE_2 else SURFACE, if (canManage) (if (addHover) GREEN else BORDER) else 0xFF303746.toInt())
+        context.drawCenteredString(font, if (canManage) "+ NOUVELLE" else "LECTURE SEULE", x + w - addW / 2, topY + max(5, (topH - 8) / 2), if (canManage) GREEN else MUTED)
+        val rows = filteredFamilyRows()
+        val y = familyListY(l)
+        val rowH = familyRowH()
+        val visible = familyVisible(l)
+        familyScroll = clampScroll(familyScroll, rows.size, visible)
+        for (i in 0 until min(visible, rows.size - familyScroll)) {
+            drawFamilyRow(context, rows[i + familyScroll], x, y + i * rowH, w, mouseX, mouseY)
+        }
+        if (rows.isEmpty()) {
+            context.drawCenteredString(font, "Aucune famille", x + w / 2, y + 30, MUTED)
+        }
+    }
+
+    private fun drawFamilyRow(context: GuiGraphics, row: FamilyRow, x: Int, y: Int, w: Int, mouseX: Int, mouseY: Int) {
+        val rowH = familyRowH()
+        val hover = inside(mouseX.toDouble(), mouseY.toDouble(), x, y, w, rowH - 2)
+        panel(context, x, y, w, rowH - 2, if (hover) SURFACE_2 else SURFACE, if (hover) PURPLE else BORDER)
+        val status = row.status
+        val textY = y + max(5, (rowH - 10) / 2)
+        val count = if (row.members.size == 1) "1 élément" else "${row.members.size} éléments"
+        context.fill(x + 7, y + rowH / 2 - 2, x + 12, y + rowH / 2 + 3, status.color)
+        if (compact()) {
+            context.drawString(font, trim(row.name, w / 2 - 24), x + 18, textY, WHITE)
+            context.drawString(font, trim(status.label, w / 4 - 4), x + w / 2, textY, status.color)
+            context.drawString(font, trim(count, w / 4 - 4), x + w * 3 / 4, textY, MUTED)
+        } else {
+            context.drawString(font, trim(row.name, 165), x + 18, textY, WHITE)
+            context.drawString(font, status.label, x + 190, textY, status.color)
+            context.drawString(font, count, x + 270, textY, MUTED)
+            context.drawString(font, trim(row.members.joinToString(", "), w - 365), x + 355, textY, MUTED)
+        }
+    }
+
+    private fun drawFamilyEditor(context: GuiGraphics, l: Layout, mouseX: Int, mouseY: Int) {
+        val f = familyEditorLayout(l)
+        panel(context, f.x, f.y, f.w, f.h, 0xFF111827.toInt(), PURPLE)
+        val title = familyOriginalName?.let { "FAMILLE · $it" } ?: "NOUVELLE FAMILLE"
+        context.drawString(font, trim(title, f.w - 20), f.x + 10, f.y + 8, PURPLE)
+        context.drawString(font, "Nom", f.x + 10, f.nameY - 10, MUTED)
+        val (hint, hintColor) = familyNameHint()
+        context.drawString(font, trim(hint, f.w - f.nameW - 28), f.x + 18 + f.nameW, f.nameY + 6, hintColor)
+        context.drawString(font, trim("ÉLÉMENTS · ${familyMembers.size}", f.columnW), f.x + 10, f.columnY, CYAN)
+        context.drawString(font, trim("AJOUTER · bloc, objet ou #tag", f.columnW), f.rightX, f.columnY, GREEN)
+
+        val members = f.members()
+        familyMemberScroll = clampScroll(familyMemberScroll, familyMembers.size, members.visible())
+        drawOptionList(context, members, familyMembers.map { memberOption(it) }, familyMemberScroll, mouseX, mouseY, removable = true)
+        if (familyMembers.isEmpty() && members.visible() > 0) {
+            context.drawString(font, trim("Aucun élément · ajoutez-en à droite", members.w - 8), members.x + 4, members.y + 3, MUTED)
+        }
+        val results = f.results()
+        val options = filteredMemberOptions()
+        familyResultScroll = clampScroll(familyResultScroll, options.size, results.visible())
+        drawOptionList(context, results, options, familyResultScroll, mouseX, mouseY)
+        drawEditorButtons(context, f.x + 10, f.buttonY, f.w - 20, familyEditorButtons(), mouseX, mouseY)
+    }
+
+    private fun familyNameHint(): Pair<String, Int> {
+        val name = familyEditName.trim()
+        val error = familyNameError(name)
+        return when {
+            familyOriginalName != null -> "Le nom d'une famille existante ne change pas" to MUTED
+            name.isEmpty() -> "a-z, 0-9 et _ · 32 caractères maximum" to MUTED
+            error != null -> error to RED
+            else -> "Nom valide" to GREEN
+        }
     }
 
     private fun drawHistory(context: GuiGraphics, l: Layout) {
@@ -858,6 +1089,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
                 Tab.HUD -> handleHudClick(l, mouseX, mouseY)
                 Tab.RULES -> handleRulesClick(l, mouseX, mouseY)
                 Tab.DICTIONARY -> handleDictionaryClick(l, mouseX, mouseY)
+                Tab.FAMILIES -> handleFamiliesClick(l, mouseX, mouseY)
                 Tab.TEAMS -> handleTeamsClick(l, mouseX, mouseY)
                 Tab.TEAM_CHAT -> handleTeamChatClick(l, mouseX, mouseY)
                 Tab.HISTORY -> false
@@ -901,7 +1133,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             }
         } else {
             for ((i, value) in Tab.entries.withIndex()) {
-                if (inside(mouseX, mouseY, l.x + 12, l.y + 76 + i * 38, l.sideW - 25, 29)) {
+                if (inside(mouseX, mouseY, l.x + 12, l.y + 76 + i * navStep(l), l.sideW - 25, 29)) {
                     switchTab(value)
                     return true
                 }
@@ -1045,14 +1277,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
                 return true
             }
 
-            dictionaryOriginalAlias = ""
-            dictionaryEditAlias = ""
-            dictionaryEditTarget = "minecraft:stone"
-            dictionaryEditType = "block"
-            dictionaryOriginalLanguage = MicrophonePreferences.primaryLanguage()
-            dictionaryEditLanguage = MicrophonePreferences.primaryLanguage()
-            showDictionaryEditor = true
-            rebuildWidgets()
+            openDictionaryEditor("", "", "block", "minecraft:stone", MicrophonePreferences.primaryLanguage(), false)
             return true
         }
         if (!ManagerClientState.canManage()) {
@@ -1068,18 +1293,11 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         for (i in 0 until min(visible, filtered.size - dictionaryScroll)) {
             if (inside(mouseX, mouseY, x, y + i * rowH, w, rowH - 2)) {
                 val entry = filtered[i + dictionaryScroll]
-                if (entry.size < 4) {
-                    return false
+                if (entry.size >= 4) {
+                    openDictionaryEditor(entry[3], entry[3], entry[2], entry[4], if (entry.size >= 6) entry[5] else "all", false)
+                } else {
+                    openOverrideEditor(entry)
                 }
-
-                dictionaryOriginalAlias = entry[3]
-                dictionaryEditAlias = entry[3]
-                dictionaryEditType = entry[2]
-                dictionaryEditTarget = entry[4]
-                dictionaryOriginalLanguage = if (entry.size >= 6) entry[5] else "all"
-                dictionaryEditLanguage = dictionaryOriginalLanguage
-                showDictionaryEditor = true
-                rebuildWidgets()
                 return true
             }
         }
@@ -1087,13 +1305,35 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         return false
     }
 
+    private fun openDictionaryEditor(originalAlias: String, alias: String, type: String, target: String, language: String, override: Boolean) {
+        dictionaryOriginalAlias = originalAlias
+        dictionaryEditAlias = alias
+        dictionaryEditType = type
+        dictionaryEditTarget = target
+        dictionaryOriginalLanguage = language
+        dictionaryEditLanguage = language
+        dictionaryOverride = override
+        targetScroll = 0
+        showDictionaryEditor = true
+        rebuildWidgets()
+    }
+
+    /** Pre-fills the editor from a word the game or a word list already knows, so saving creates a server override. */
+    private fun openOverrideEditor(entry: Array<String>) {
+        val parts = entry[1].split(" · ")
+        val (type, target) = rowTarget(parts) ?: ("block" to "minecraft:stone")
+        val language = if (parts.size >= 3) parts[0].lowercase(Locale.ROOT) else MicrophonePreferences.primaryLanguage()
+        openDictionaryEditor("", entry[0].substringBefore(" · "), type, target, language, true)
+    }
+
     private fun handleDictionaryEditorClick(l: Layout, mouseX: Double, mouseY: Double): Boolean {
         val e = dictionaryEditorLayout(l)
         val selectorW = (e.w - 29) / 2
         if (inside(mouseX, mouseY, e.x + 12, e.typeY, selectorW, 20)) {
-            val types = arrayOf("block", "item", "entity", "potion")
+            val types = arrayOf("block", "item", "entity", "potion", "family")
             val index = types.indexOf(dictionaryEditType)
             dictionaryEditType = types[(index + 1) % types.size]
+            targetScroll = 0
             return true
         }
 
@@ -1105,45 +1345,40 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             return true
         }
 
-        val gap = 5
-        val buttons = if (dictionaryOriginalAlias.isBlank()) 2 else 3
-        val buttonW = (e.w - 24 - gap * (buttons - 1)) / buttons
-        var bx = e.x + 12
-        if (inside(mouseX, mouseY, bx, e.buttonY, buttonW, 22)) {
-            saveDictionaryEntry()
+        val options = filteredTargetOptions()
+        val option = optionAt(e.picker(), mouseX, mouseY, targetScroll, options.size)
+        if (option >= 0) {
+            dictionaryEditTarget = options[option].id
+            targetField?.value = dictionaryEditTarget
             return true
         }
 
-        bx += buttonW + gap
-        if (dictionaryOriginalAlias.isNotBlank()) {
-            if (inside(mouseX, mouseY, bx, e.buttonY, buttonW, 22)) {
-                sendDictionaryJson(ManagerClientState.dictionaryJsonWithout(dictionaryOriginalAlias, dictionaryOriginalLanguage), "Suppression envoyée")
-                closeDictionaryEditor()
-                return true
-            }
-
-            bx += buttonW + gap
+        if (clickEditorButton(mouseX, mouseY, e.x + 12, e.buttonY, e.w - 24, dictionaryEditorButtons())) {
+            return true
         }
-
-        if (!inside(mouseX, mouseY, bx, e.buttonY, buttonW, 22) && inside(mouseX, mouseY, e.x, e.y, e.w, e.h)) {
+        if (inside(mouseX, mouseY, e.x, e.y, e.w, e.h)) {
             return false
         }
         closeDictionaryEditor()
         return true
     }
 
-    private fun saveDictionaryEntry() {
+    private fun saveDictionaryEntry(type: String, target: String, successNotice: String) {
         val alias = aliasField?.value?.trim() ?: ""
-        val target = targetField?.value?.trim() ?: ""
         if (alias.length < 3) {
             notice("Le mot doit contenir au moins 3 caractères")
         } else if (ResourceLocation.tryParse(target) == null) {
             notice("ID Minecraft invalide")
         } else {
-            val json = ManagerClientState.dictionaryJsonWithUpsert(dictionaryOriginalAlias, dictionaryOriginalLanguage, alias, dictionaryEditLanguage, dictionaryEditType, target)
-            sendDictionaryJson(json, "Alias envoyé au serveur")
+            val json = ManagerClientState.dictionaryJsonWithUpsert(dictionaryOriginalAlias, dictionaryOriginalLanguage, alias, dictionaryEditLanguage, type, target)
+            sendDictionaryJson(json, successNotice)
             closeDictionaryEditor()
         }
+    }
+
+    private fun deleteDictionaryEntry() {
+        sendDictionaryJson(ManagerClientState.dictionaryJsonWithout(dictionaryOriginalAlias, dictionaryOriginalLanguage), "Suppression envoyée")
+        closeDictionaryEditor()
     }
 
     private fun sendDictionaryJson(json: String, successNotice: String) {
@@ -1158,6 +1393,120 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
     private fun closeDictionaryEditor() {
         showDictionaryEditor = false
         rebuildWidgets()
+    }
+
+    private fun handleFamiliesClick(l: Layout, mouseX: Double, mouseY: Double): Boolean {
+        if (showFamilyEditor) {
+            return handleFamilyEditorClick(l, mouseX, mouseY)
+        }
+
+        val x = l.contentX + 6
+        val w = l.contentW - 12
+        val addW = min(108, max(82, w / 5))
+        val canManage = ManagerClientState.canManage()
+        if (inside(mouseX, mouseY, x + w - addW, l.contentY + 5, addW, if (compact()) 18 else 22)) {
+            if (canManage) openFamilyEditor(null) else notice("Seul un opérateur peut modifier les familles")
+            return true
+        }
+
+        val rows = filteredFamilyRows()
+        val y = familyListY(l)
+        val rowH = familyRowH()
+        for (i in 0 until min(familyVisible(l), rows.size - familyScroll)) {
+            if (inside(mouseX, mouseY, x, y + i * rowH, w, rowH - 2)) {
+                if (canManage) openFamilyEditor(rows[i + familyScroll]) else notice("Seul un opérateur peut modifier les familles")
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun handleFamilyEditorClick(l: Layout, mouseX: Double, mouseY: Double): Boolean {
+        val f = familyEditorLayout(l)
+        if (clickEditorButton(mouseX, mouseY, f.x + 10, f.buttonY, f.w - 20, familyEditorButtons())) {
+            return true
+        }
+
+        val members = f.members()
+        val member = optionAt(members, mouseX, mouseY, familyMemberScroll, familyMembers.size)
+        if (member >= 0 && mouseX >= members.x + members.w - 18) {
+            familyMembers.removeAt(member)
+            return true
+        }
+
+        val options = filteredMemberOptions()
+        val option = optionAt(f.results(), mouseX, mouseY, familyResultScroll, options.size)
+        if (option >= 0) {
+            addFamilyMember(options[option].id)
+            return true
+        }
+        return false
+    }
+
+    private fun openFamilyEditor(row: FamilyRow?) {
+        familyOriginalName = row?.name
+        familyEditName = row?.name ?: ""
+        familyMembers = ArrayList(row?.members.orEmpty())
+        familyMemberScroll = 0
+        familyResultScroll = 0
+        showFamilyEditor = true
+        rebuildWidgets()
+    }
+
+    private fun closeFamilyEditor() {
+        showFamilyEditor = false
+        rebuildWidgets()
+    }
+
+    private fun addFamilyMember(member: String) {
+        if (familyMembers.size >= MAX_FAMILY_MEMBERS) {
+            notice("$MAX_FAMILY_MEMBERS éléments maximum par famille")
+        } else if (member !in familyMembers) {
+            familyMembers.add(member)
+            familyMemberScroll = familyMembers.size
+        }
+    }
+
+    private fun familyEditorButtons(): List<EditorButton> {
+        val row = familyRows().firstOrNull { it.name == familyOriginalName }
+        return buildList {
+            add(EditorButton("ENREGISTRER", GREEN) { saveFamily() })
+            if (row?.server != null) {
+                add(EditorButton("SUPPRIMER", RED) { sendFamiliesJson(ManagerClientState.familiesJsonWithout(row.name), "Suppression envoyée") })
+            }
+            if (row?.builtIn != null && row.status != FamilyStatus.DISABLED) {
+                add(EditorButton("DÉSACTIVER", PURPLE) { sendFamiliesJson(ManagerClientState.familiesJsonWithUpsert(row.name, row.name, listOf()), "Désactivation envoyée") })
+            }
+            add(EditorButton("ANNULER", MUTED) { closeFamilyEditor() })
+        }
+    }
+
+    private fun saveFamily() {
+        val name = familyEditName.trim()
+        val error = familyNameError(name)
+        when {
+            error != null -> notice(error)
+            familyMembers.isEmpty() -> notice("Ajoutez au moins un élément")
+            else -> sendFamiliesJson(ManagerClientState.familiesJsonWithUpsert(familyOriginalName, name, familyMembers.toList()), "Famille envoyée au serveur")
+        }
+    }
+
+    /** Only new families are checked: an existing one keeps the name the server already accepted. */
+    private fun familyNameError(name: String): String? = when {
+        familyOriginalName != null -> null
+        !FAMILY_NAME.matches(name) -> "Nom invalide : a-z, 0-9 et _ uniquement (32 max)"
+        familyRows().any { it.name == name } -> "Cette famille existe déjà · ouvrez-la pour la modifier"
+        else -> null
+    }
+
+    private fun sendFamiliesJson(json: String, successNotice: String) {
+        if (ClientPlayNetworking.canSend(FamiliesUpdatePayload.ID)) {
+            ClientPlayNetworking.send(FamiliesUpdatePayload(json))
+            notice(successNotice)
+        } else {
+            notice("Serveur incompatible avec l'éditeur de familles")
+        }
+        closeFamilyEditor()
     }
 
     private fun handleTeamChatClick(l: Layout, mouseX: Double, mouseY: Double): Boolean {
@@ -1337,6 +1686,8 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
     override fun mouseScrolled(mouseX: Double, mouseY: Double, horizontalAmount: Double, verticalAmount: Double): Boolean {
         if (tab == Tab.DICTIONARY) {
             if (showDictionaryEditor) {
+                val picker = dictionaryEditorLayout(layout()).picker()
+                targetScroll = clampScroll(targetScroll - sign(verticalAmount).toInt(), filteredTargetOptions().size, picker.visible())
                 return true
             }
 
@@ -1360,7 +1711,26 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             return true
         }
 
+        if (tab == Tab.FAMILIES) {
+            scrollFamilies(mouseX, sign(verticalAmount).toInt())
+            return true
+        }
+
         return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount)
+    }
+
+    private fun scrollFamilies(mouseX: Double, step: Int) {
+        val l = layout()
+        if (!showFamilyEditor) {
+            familyScroll = clampScroll(familyScroll - step, filteredFamilyRows().size, familyVisible(l))
+            return
+        }
+        val f = familyEditorLayout(l)
+        if (mouseX < f.rightX) {
+            familyMemberScroll = clampScroll(familyMemberScroll - step, familyMembers.size, f.members().visible())
+        } else {
+            familyResultScroll = clampScroll(familyResultScroll - step, filteredMemberOptions().size, f.results().visible())
+        }
     }
 
     private fun applySettings() {
@@ -1400,12 +1770,45 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
 
         for (entry in ManagerClientState.dictionaryEntries()) {
             if (entry.language == "all" || entry.language in activeLanguages) {
-                val description = "Personnalisé [${entry.language.uppercase(Locale.ROOT)}] · ${entry.type}:${entry.id}"
+                val language = entry.language.uppercase(Locale.ROOT)
+                val description = if (entry.type == "none") "Masqué [$language]" else "Personnalisé [$language] · ${entry.type}:${entry.id}"
                 rows.add(arrayOf(entry.alias, description, entry.type, entry.alias, entry.id, entry.language))
             }
         }
 
         return rows
+    }
+
+    private fun filteredTargetOptions(): List<TargetOption> {
+        if (targetOptionsType != dictionaryEditType) {
+            targetOptions = buildTargetOptions(dictionaryEditType)
+            targetOptionsType = dictionaryEditType
+        }
+        val query = targetField?.value?.lowercase(Locale.FRENCH)?.trim().orEmpty()
+        return if (query.isEmpty()) targetOptions else targetOptions.filter { it.searchKey.contains(query) }
+    }
+
+    private fun memberOptions(): Map<String, TargetOption> = memberOptions ?: buildMemberOptions().also { memberOptions = it }
+
+    private fun memberOption(member: String): TargetOption = memberOptions()[member] ?: TargetOption("", member)
+
+    private fun filteredMemberOptions(): List<TargetOption> {
+        val query = familyAddField?.value?.lowercase(Locale.FRENCH)?.trim().orEmpty()
+        val taken = familyMembers.toHashSet()
+        return memberOptions().values.filter { it.id !in taken && (query.isEmpty() || it.searchKey.contains(query)) }
+    }
+
+    private fun familyRows(): List<FamilyRow> {
+        val server = ManagerClientState.serverFamilies().associate { it.name to it.members }
+        return (builtInFamilies.keys + server.keys).toSortedSet().map { FamilyRow(it, builtInFamilies[it], server[it]) }
+    }
+
+    private fun filteredFamilyRows(): List<FamilyRow> {
+        val query = familyQuery.lowercase(Locale.FRENCH).trim()
+        if (query.isEmpty()) {
+            return familyRows()
+        }
+        return familyRows().filter { row -> row.name.contains(query) || row.members.any { it.contains(query) } }
     }
 
     private fun layout(): Layout {
@@ -1460,11 +1863,29 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
 
     private fun dictionaryEditorLayout(l: Layout): DictionaryEditorLayout {
         val w = min(430, max(230, l.contentW - 24))
-        val h = 164
+        val h = max(164, min(340, l.contentH - 8))
         val x = l.contentX + (l.contentW - w) / 2
         val y = l.contentY + max(4, (l.contentH - h) / 2)
-        return DictionaryEditorLayout(x, y, w, h, y + 96, y + h - 30)
+        return DictionaryEditorLayout(x, y, w, h, y + 57, y + 91, y + 115, y + h - 30)
     }
+
+    private fun familyEditorLayout(l: Layout): FamilyEditorLayout {
+        val x = l.contentX + 6
+        val y = l.contentY + 5
+        val w = l.contentW - 12
+        val nameY = y + 31
+        val columnW = (w - 25) / 2
+        return FamilyEditorLayout(x, y, w, l.contentH - 10, nameY, min(220, w / 2 - 15), nameY + 28, columnW, x + 15 + columnW)
+    }
+
+    private fun familyListY(l: Layout): Int = l.contentY + (if (compact()) 28 else 34)
+
+    private fun familyRowH(): Int = if (compact()) 22 else 31
+
+    private fun familyVisible(l: Layout): Int = max(1, (l.contentY + l.contentH - 5 - familyListY(l)) / familyRowH())
+
+    /** Sidebar spacing: 38 px per tab, tightened so every tab stays above the footer on short windows. */
+    private fun navStep(l: Layout): Int = min(38, (l.h - 106) / Tab.entries.size)
 
     private fun teamLayout(l: Layout): TeamLayout {
         val x = l.contentX + 6
@@ -1490,6 +1911,8 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         "item" -> "OBJET / INVENTAIRE"
         "entity" -> "ENTITÉ"
         "potion" -> "POTION"
+        "family" -> "FAMILLE"
+        "none" -> "MASQUÉ"
         else -> "BLOC"
     }
 
@@ -1512,6 +1935,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         HUD("U", "HUD", "HUD", "HUD TACTIQUE", "Place et redimensionne chaque ping directement à l'écran"),
         RULES("R", "Règles", "RÈGLES", "RÈGLES DU SERVEUR", "Configure tous les effets de la voix"),
         DICTIONARY("A", "Dico", "DICO", "DICTIONNAIRE", "Tous les blocs, objets, familles et entités"),
+        FAMILIES("F", "Familles", "FAM.", "FAMILLES", "Groupes de blocs et d'objets visés par un seul mot"),
         TEAMS("E", "Équipes", "TEAM", "ÉQUIPES & VOIX", "Équipes Minecraft reliées au chat vocal de proximité"),
         TEAM_CHAT("C", "Chat équipe", "CHAT", "CHAT D'ÉQUIPE", "Messages privés, pings et appels de ralliement"),
         HISTORY("H", "Historique", "HIST.", "HISTORIQUE", "Dernières phrases reconnues"),
@@ -1563,7 +1987,67 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         val gainY: Int,
     )
 
-    private data class DictionaryEditorLayout(val x: Int, val y: Int, val w: Int, val h: Int, val typeY: Int, val buttonY: Int)
+    private data class DictionaryEditorLayout(
+        val x: Int,
+        val y: Int,
+        val w: Int,
+        val h: Int,
+        val typeY: Int,
+        val targetY: Int,
+        val listY: Int,
+        val buttonY: Int,
+    ) {
+        fun picker(): ListBox = ListBox(x + 12, listY, w - 24, buttonY - 4 - listY)
+    }
+
+    private data class FamilyEditorLayout(
+        val x: Int,
+        val y: Int,
+        val w: Int,
+        val h: Int,
+        val nameY: Int,
+        val nameW: Int,
+        val columnY: Int,
+        val columnW: Int,
+        val rightX: Int,
+    ) {
+        val buttonY: Int get() = y + h - 30
+
+        fun members(): ListBox = ListBox(x + 10, columnY + 12, columnW, buttonY - 6 - (columnY + 12))
+
+        fun results(): ListBox = ListBox(rightX, columnY + 34, columnW, buttonY - 6 - (columnY + 34))
+    }
+
+    private data class ListBox(val x: Int, val y: Int, val w: Int, val h: Int) {
+        fun visible(): Int = max(0, (h - 2) / OPTION_ROW_H)
+    }
+
+    /** A pickable target or family member: localized [label] (may be empty) and the [id] written in the JSON. */
+    private class TargetOption(val label: String, val id: String) {
+        val searchKey = "$label $id".lowercase(Locale.FRENCH)
+    }
+
+    private class EditorButton(val text: String, val accent: Int, val action: () -> Unit)
+
+    private enum class FamilyStatus(val label: String, val color: Int) {
+        BUILT_IN("Intégrée", CYAN),
+        SERVER("Serveur", GREEN),
+        MODIFIED("Modifiée", PURPLE),
+        DISABLED("Désactivée", RED),
+    }
+
+    /** A family as the server applies it: [server] members replace the [builtIn] ones, an empty server list disables it. */
+    private data class FamilyRow(val name: String, val builtIn: List<String>?, val server: List<String>?) {
+        val members: List<String> get() = server ?: builtIn.orEmpty()
+
+        val status: FamilyStatus
+            get() = when {
+                server == null -> FamilyStatus.BUILT_IN
+                server.isEmpty() -> FamilyStatus.DISABLED
+                builtIn != null -> FamilyStatus.MODIFIED
+                else -> FamilyStatus.SERVER
+            }
+    }
 
     private data class TeamLayout(
         val x: Int,
@@ -1597,6 +2081,59 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         private const val RED = 0xFFFF687F.toInt()
         private const val WHITE = 0xFFEEF3FF.toInt()
         private const val MUTED = 0xFF8996AF.toInt()
+        private const val OPTION_ROW_H = 13
+        private const val MAX_FAMILY_MEMBERS = 256
+        private const val NONE_TARGET = "${Vocaboom.MOD_ID}:none"
+        private val FAMILY_NAME = Regex("[a-z0-9_]{1,32}")
+
+        private fun clampScroll(scroll: Int, size: Int, visible: Int): Int = max(0, min(scroll, size - visible))
+
+        /** Type and target of a non-server dictionary row (`Bloc · id`, `LANG · Potion · id`, `LANG · source · type · target`). */
+        private fun rowTarget(parts: List<String>): Pair<String, String>? = when {
+            parts.size == 4 -> parts[2] to parts[3]
+            parts.size == 3 && parts[1] == "Potion" -> "potion" to parts[2]
+            parts.size == 2 && parts[0] == "Bloc" -> "block" to parts[1]
+            parts.size == 2 && parts[0] == "Objet" -> "item" to parts[1]
+            parts.size == 2 && parts[0] == "Entité" -> "entity" to parts[1]
+            else -> null
+        }
+
+        private fun buildTargetOptions(type: String): List<TargetOption> = when (type) {
+            "family" -> ManagerClientState.familyNames().map { TargetOption(it, "${Vocaboom.MOD_ID}:$it") }
+            "block" -> registryOptions(BuiltInRegistries.BLOCK) { it.name.string }
+            "item" -> registryOptions(BuiltInRegistries.ITEM) { it.description.string }
+            "entity" -> registryOptions(BuiltInRegistries.ENTITY_TYPE) { it.description.string }.filter { it.id != "minecraft:player" }
+            "potion" -> potionOptions()
+            else -> listOf()
+        }.sortedBy { it.label.lowercase(Locale.FRENCH) }
+
+        /** Block and item ids (air excluded, as the server refuses it) then block and item tags, keyed by what gets saved. */
+        private fun buildMemberOptions(): Map<String, TargetOption> {
+            val result = LinkedHashMap<String, TargetOption>()
+            val ids = registryOptions(BuiltInRegistries.BLOCK) { it.name.string } + registryOptions(BuiltInRegistries.ITEM) { it.description.string }
+            for (option in ids.sortedBy { it.label.lowercase(Locale.FRENCH) }) {
+                if (!option.id.endsWith(":air")) {
+                    result.putIfAbsent(option.id, option)
+                }
+            }
+            val tags = BuiltInRegistries.BLOCK.tagNames.toList().map { "#${it.location()}" } + BuiltInRegistries.ITEM.tagNames.toList().map { "#${it.location()}" }
+            for (tag in tags.sorted()) {
+                result.putIfAbsent(tag, TargetOption("Tag", tag))
+            }
+            return result
+        }
+
+        private fun <T : Any> registryOptions(registry: Registry<T>, name: (T) -> String): List<TargetOption> =
+            registry.map { TargetOption(name(it), registry.getKey(it).toString()) }
+
+        private fun potionOptions(): List<TargetOption> {
+            val level = Minecraft.getInstance().level ?: return listOf()
+            return level.registryAccess().registryOrThrow(Registries.POTION).holders().toList().mapNotNull { holder ->
+                val id = holder.unwrapKey().map { it.location() }.orElse(null) ?: return@mapNotNull null
+                val key = Potion.getName(Optional.of(holder), "${Items.POTION.descriptionId}.effect.")
+                TargetOption(Component.translatable(key).string, id.toString())
+            }
+        }
 
         private fun buildDictionaryEntries(): List<Array<String>> {
             val result = ArrayList(LanguageItemMatcher.activeDictionaryRows())
