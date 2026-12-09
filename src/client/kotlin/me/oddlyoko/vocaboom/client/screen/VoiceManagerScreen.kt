@@ -1113,12 +1113,12 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         val button = event.button()
         if (showResetConfirm) {
             val dialog = resetDialog(layout())
-            if (button == 0) {
+            if (button == InputConstants.MOUSE_BUTTON_LEFT) {
                 clickEditorButton(mouseX, mouseY, dialog.x + 12, dialog.buttonY, dialog.w - 24, resetButtons())
             }
             return true
         }
-        if (button == 0) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
             val l = layout()
             if (handleTabClick(l, mouseX, mouseY)) {
                 return true

@@ -1,5 +1,6 @@
 package me.oddlyoko.vocaboom.client.screen
 
+import com.mojang.blaze3d.platform.InputConstants
 import me.oddlyoko.vocaboom.client.VocaboomClient
 import me.oddlyoko.vocaboom.client.audio.AudioDeviceManager
 import me.oddlyoko.vocaboom.client.audio.AudioSetupProbe
@@ -223,7 +224,7 @@ internal class LanguageSetupScreen(
     }
 
     override fun mouseClicked(event: MouseButtonEvent, doubleClick: Boolean): Boolean {
-        if (event.button() != 0) {
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return super.mouseClicked(event, doubleClick)
         }
         val mouseX = event.x()

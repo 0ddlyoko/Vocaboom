@@ -1,5 +1,6 @@
 package me.oddlyoko.vocaboom.client.screen
 
+import com.mojang.blaze3d.platform.InputConstants
 import me.oddlyoko.vocaboom.client.hud.HudPreferences
 import me.oddlyoko.vocaboom.client.hud.TeamBaseHud
 import net.minecraft.client.gui.GuiGraphicsExtractor
@@ -96,13 +97,13 @@ internal class HudEditorScreen(private val parent: Screen) : Screen(Component.li
         val mouseY = event.y()
         val button = event.button()
         if (inside(mouseX, mouseY, max(6, width - 166), 7, 76, 20)) {
-            if (button == 0) {
+            if (button == InputConstants.MOUSE_BUTTON_LEFT) {
                 grid = !grid
             }
             return true
         }
         if (inside(mouseX, mouseY, max(86, width - 84), 7, 76, 20)) {
-            if (button == 0) {
+            if (button == InputConstants.MOUSE_BUTTON_LEFT) {
                 onClose()
             }
             return true
@@ -112,7 +113,7 @@ internal class HudEditorScreen(private val parent: Screen) : Screen(Component.li
         val gap = 3
         for (element in HudPreferences.Element.entries) {
             if (inside(mouseX, mouseY, x, layout.moduleY, layout.moduleW, 22)) {
-                if (button == 0) {
+                if (button == InputConstants.MOUSE_BUTTON_LEFT) {
                     selected = element
                 }
                 return true
@@ -122,25 +123,25 @@ internal class HudEditorScreen(private val parent: Screen) : Screen(Component.li
         val controlsX = layout.controlsX
         val controlsY = layout.controlsY
         if (inside(mouseX, mouseY, controlsX, controlsY, 42, 22)) {
-            if (button == 0) {
+            if (button == InputConstants.MOUSE_BUTTON_LEFT) {
                 adjustScale(-0.05f)
             }
             return true
         }
         if (inside(mouseX, mouseY, controlsX + 96, controlsY, 42, 22)) {
-            if (button == 0) {
+            if (button == InputConstants.MOUSE_BUTTON_LEFT) {
                 adjustScale(0.05f)
             }
             return true
         }
         if (inside(mouseX, mouseY, controlsX + 143, controlsY, 76, 22)) {
-            if (button == 0) {
+            if (button == InputConstants.MOUSE_BUTTON_LEFT) {
                 toggleSelected()
             }
             return true
         }
         if (inside(mouseX, mouseY, controlsX + 224, controlsY, 69, 22)) {
-            if (button == 0) {
+            if (button == InputConstants.MOUSE_BUTTON_LEFT) {
                 HudPreferences.reset(selected)
             }
             return true
@@ -149,9 +150,9 @@ internal class HudEditorScreen(private val parent: Screen) : Screen(Component.li
             val bounds = TeamBaseHud.editorBounds(element)
             if (bounds.contains(mouseX, mouseY)) {
                 selected = element
-                if (button == 1) {
+                if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
                     toggleSelected()
-                } else if (button == 0) {
+                } else if (button == InputConstants.MOUSE_BUTTON_LEFT) {
                     dragging = element
                     dragOffsetX = mouseX - bounds.centerX
                     dragOffsetY = mouseY - bounds.centerY
@@ -164,7 +165,7 @@ internal class HudEditorScreen(private val parent: Screen) : Screen(Component.li
 
     override fun mouseDragged(event: MouseButtonEvent, deltaX: Double, deltaY: Double): Boolean {
         val element = dragging
-        if (event.button() == 0 && element != null) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && element != null) {
             val x = ((event.x() - dragOffsetX) / max(1.0, width.toDouble())).toFloat()
             val y = ((event.y() - dragOffsetY) / max(1.0, height.toDouble())).toFloat()
             HudPreferences.setPosition(element, x, y)
@@ -174,7 +175,7 @@ internal class HudEditorScreen(private val parent: Screen) : Screen(Component.li
     }
 
     override fun mouseReleased(event: MouseButtonEvent): Boolean {
-        if (event.button() == 0 && dragging != null) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && dragging != null) {
             dragging = null
             HudPreferences.save()
             return true
