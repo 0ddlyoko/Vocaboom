@@ -21,6 +21,26 @@ Fabric API et Simple Voice Chat. Fabric Language Kotlin est inclus dans le jar.
 - `src/main/resources` : assets, data et `fabric.mod.json` (la version vient de `gradle.properties`).
 - Versions (Minecraft, Fabric, Kotlin, Simple Voice Chat, Vosk) : `gradle.properties`.
 
+## Mots et familles
+
+Les noms officiels du jeu (dans la langue du pack) sont reconnus automatiquement. Les mots en plus se rangent ici :
+
+- **Raccourcis** (« fer », « or », « diamant »…) : `src/main/resources/assets/vocaboom/dictionaries/<langue>.json`,
+  une entrée `{"words": [...], "type": "block|item|entity|potion|family", "target": "<id>"}`.
+- **Familles** (« arbre », « minerai », « neige », « terre », « verre », « fleur ») : une famille `vocaboom:<nom>` est le
+  tag de blocs `data/vocaboom/tags/block/<nom>.json` (et, en option, le tag d'objets `data/vocaboom/tags/item/<nom>.json`).
+  Pour en ajouter une : créer le tag, puis une entrée `"type": "family", "target": "vocaboom:<nom>"` dans le dictionnaire.
+  Un datapack sur le serveur peut aussi modifier ces tags sans recompiler.
+- **Ajouts propres à un serveur** : onglet DICO du menu VOCABOOM (opérateur), synchronisé vers tous les joueurs.
+
+Ordre de priorité (le dernier gagne) : noms du jeu → dictionnaire du mod → dictionnaire du pack de langue → DICO serveur.
+
+## Tests
+
+```bash
+./gradlew test
+```
+
 ## Licence
 
 MIT, voir `LICENSE`.
