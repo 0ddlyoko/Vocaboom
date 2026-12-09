@@ -131,7 +131,7 @@ object TeamManager {
         INVITATIONS[target.gameProfile.name.lowercase()] =
             Invitation(team.name, actor.gameProfile.name, System.currentTimeMillis() + INVITATION_LIFETIME_MS)
         target.sendSystemMessage(Component.literal(
-                "§b[Equipe] §f${actor.gameProfile.name} vous invite dans §d${team.name}§f. Ouvrez Echap > VOCABOOM > Equipes.",
+                "§b[Equipe] §f${actor.gameProfile.name} vous invite dans §d${team.name}§f. Ouvrez Échap > VOCABOOM > Équipes.",
             ))
         return ActionResult(true, "Invitation envoyee a ${target.gameProfile.name}", "")
     }

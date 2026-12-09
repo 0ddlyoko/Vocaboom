@@ -2048,12 +2048,12 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
 
     private enum class Tab(val shortLabel: String, val label: String, val compactLabel: String, val title: String, val subtitle: String) {
         DASHBOARD("D", "Accueil", "ACCUEIL", "TABLEAU DE BORD", "Vue d'ensemble du système vocal"),
-        AUDIO("S", "Audio", "SON", "LABORATOIRE AUDIO", "Teste le micro, le signal et les haut-parleurs"),
+        AUDIO("S", "Audio", "AUDIO", "LABORATOIRE AUDIO", "Teste le micro, le signal et les haut-parleurs"),
         HUD("U", "HUD", "HUD", "HUD TACTIQUE", "Place et redimensionne chaque ping directement à l'écran"),
         RULES("R", "Règles", "RÈGLES", "RÈGLES DU SERVEUR", "Configure tous les effets de la voix"),
         DICTIONARY("A", "Dico", "DICO", "DICTIONNAIRE", "Tous les blocs, objets, familles et entités"),
         FAMILIES("F", "Familles", "FAM.", "FAMILLES", "Groupes de blocs et d'objets visés par un seul mot"),
-        TEAMS("E", "Équipes", "TEAM", "ÉQUIPES & VOIX", "Équipes Minecraft reliées au chat vocal de proximité"),
+        TEAMS("E", "Équipes", "ÉQUIPES", "ÉQUIPES & VOIX", "Équipes Minecraft reliées au chat vocal de proximité"),
         TEAM_CHAT("C", "Chat équipe", "CHAT", "CHAT D'ÉQUIPE", "Messages privés, pings et appels de ralliement"),
         HISTORY("H", "Historique", "HIST.", "HISTORIQUE", "Dernières phrases reconnues"),
     }
