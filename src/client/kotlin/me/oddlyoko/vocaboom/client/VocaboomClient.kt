@@ -59,7 +59,7 @@ object VocaboomClient : ClientModInitializer {
             KeyMapping("key.vocaboom.toggle", InputConstants.Type.KEYBOARD, InputConstants.KEY_F9, category),
         )
         val manager = KeyMappingHelper.registerKeyMapping(
-            KeyMapping("key.vocaboom.manager", InputConstants.Type.KEYBOARD, -1, category),
+            KeyMapping("key.vocaboom.manager", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.value, category),
         )
         ScreenEvents.AFTER_INIT.register { client, screen, scaledWidth, _ ->
             if (screen is PauseScreen) {
