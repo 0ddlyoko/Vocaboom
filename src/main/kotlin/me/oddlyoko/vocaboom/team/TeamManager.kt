@@ -4,13 +4,13 @@ import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import me.oddlyoko.vocaboom.Vocaboom
 import me.oddlyoko.vocaboom.network.TeamActionPayload
 import me.oddlyoko.vocaboom.team.base.TeamClaimManager
 import net.minecraft.network.chat.Component
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.server.permissions.LevelBasedPermissionSet
-import net.minecraft.server.permissions.Permissions
 import net.minecraft.world.scores.PlayerTeam
 
 object TeamManager {
@@ -29,23 +29,23 @@ object TeamManager {
         return try {
             when (action) {
                 "create" -> {
-                    requireOperator(server, actor)
+                    requireOperator(actor)
                     create(server, require(teamName, "Nom d'équipe requis"), onlinePlayer(server, value))
                 }
                 "delete" -> {
-                    requireOperator(server, actor)
+                    requireOperator(actor)
                     delete(server, require(teamName, "Nom d'équipe requis"))
                 }
                 "join" -> {
-                    requireOperator(server, actor)
+                    requireOperator(actor)
                     join(server, requireTeam(server, teamName), onlinePlayer(server, value))
                 }
                 "leave" -> {
-                    requireOperator(server, actor)
+                    requireOperator(actor)
                     leave(server, onlinePlayer(server, value))
                 }
                 "leader" -> {
-                    requireOperator(server, actor)
+                    requireOperator(actor)
                     assignLeader(server, requireTeam(server, teamName), onlinePlayer(server, value))
                 }
                 "invite" -> invite(server, actor, teamName, value)
@@ -115,7 +115,7 @@ object TeamManager {
 
     private fun invite(server: MinecraftServer, actor: ServerPlayer, requestedTeam: String, targetName: String): ActionResult {
         var team = actor.team
-        if (actor.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER) && requestedTeam.isNotBlank()) {
+        if (Vocaboom.canManage(actor) && requestedTeam.isNotBlank()) {
             team = requireTeam(server, requestedTeam)
         }
         if (team == null) {
@@ -163,13 +163,13 @@ object TeamManager {
 
     private fun officer(server: MinecraftServer, actor: ServerPlayer, requestedTeam: String, playerName: String): ActionResult {
         var team = actor.team
-        if (actor.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER) && requestedTeam.isNotBlank()) {
+        if (Vocaboom.canManage(actor) && requestedTeam.isNotBlank()) {
             team = requireTeam(server, requestedTeam)
         }
         if (team == null) {
             throw IllegalArgumentException("Équipe introuvable")
         }
-        if (!actor.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER) && !TeamClaimManager.isLeader(team.name, actor)) {
+        if (!Vocaboom.canManage(actor) && !TeamClaimManager.isLeader(team.name, actor)) {
             throw IllegalArgumentException("Seul le chef ou un opérateur gère les officiers")
         }
         val required = require(playerName, "Sélectionnez un membre")
@@ -191,7 +191,7 @@ object TeamManager {
     }
 
     private fun voiceMode(server: MinecraftServer, actor: ServerPlayer, requestedTeam: String, mode: String): ActionResult {
-        requireOperator(server, actor)
+        requireOperator(actor)
         val team = requireTeam(server, requestedTeam)
         val normalized = mode.uppercase()
         if (normalized != TeamClaimManager.VOICE_OPEN && normalized != TeamClaimManager.VOICE_ISOLATED && normalized != TeamClaimManager.VOICE_PROXIMITY) {
@@ -202,14 +202,14 @@ object TeamManager {
     }
 
     private fun resolveTeam(actor: ServerPlayer, requestedTeam: String?): String {
-        if (actor.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER) && !requestedTeam.isNullOrBlank()) {
+        if (Vocaboom.canManage(actor) && !requestedTeam.isNullOrBlank()) {
             return requestedTeam
         }
         return actor.team?.name ?: throw IllegalArgumentException("Vous devez appartenir à une équipe")
     }
 
-    private fun requireOperator(server: MinecraftServer, actor: ServerPlayer) {
-        if (!server.isSingleplayer && !actor.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
+    private fun requireOperator(actor: ServerPlayer) {
+        if (!Vocaboom.canManage(actor)) {
             throw IllegalArgumentException("Droits opérateur requis")
         }
     }

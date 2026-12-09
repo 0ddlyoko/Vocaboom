@@ -190,7 +190,9 @@ object Vocaboom : ModInitializer {
         }
     }
 
-    private fun canManage(player: ServerPlayer): Boolean = player.level().server.isSingleplayer || player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)
+    /** Operators manage the server; in a singleplayer world its owner does too, but not LAN guests. */
+    fun canManage(player: ServerPlayer): Boolean =
+        player.level().server.isSingleplayerOwner(player.nameAndId()) || player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)
 
     private fun sendSettings(player: ServerPlayer) {
         if (ServerPlayNetworking.canSend(player, ManagerSettingsPayload.ID)) {
