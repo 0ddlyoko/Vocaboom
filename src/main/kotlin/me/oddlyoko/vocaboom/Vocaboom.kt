@@ -5,10 +5,13 @@ import me.oddlyoko.vocaboom.content.ModContent
 import me.oddlyoko.vocaboom.destruction.LoadedChunkPurgeManager
 import me.oddlyoko.vocaboom.destruction.SpokenTargets
 import me.oddlyoko.vocaboom.dictionary.ServerDictionary
+import me.oddlyoko.vocaboom.dictionary.ServerFamilies
 import me.oddlyoko.vocaboom.microphone.MicrophoneEnforcementManager
 import me.oddlyoko.vocaboom.network.AdminStatePayload
 import me.oddlyoko.vocaboom.network.DictionarySyncPayload
 import me.oddlyoko.vocaboom.network.DictionaryUpdatePayload
+import me.oddlyoko.vocaboom.network.FamiliesSyncPayload
+import me.oddlyoko.vocaboom.network.FamiliesUpdatePayload
 import me.oddlyoko.vocaboom.network.ManagerSettingsPayload
 import me.oddlyoko.vocaboom.network.ManagerSettingsPayload.Companion.MICROPHONE_ENFORCEMENT
 import me.oddlyoko.vocaboom.network.MicrophoneStatusPayload
@@ -44,6 +47,7 @@ object Vocaboom : ModInitializer {
         ModContent.initialize()
         VocaboomConfig.load()
         ServerDictionary.load()
+        ServerFamilies.load()
         TeamClaimManager.initialize()
         TeamChatManager.initialize()
         BaseScanner.initialize()
@@ -56,6 +60,8 @@ object Vocaboom : ModInitializer {
         PayloadTypeRegistry.playS2C().register(AdminStatePayload.ID, AdminStatePayload.CODEC)
         PayloadTypeRegistry.playS2C().register(DictionarySyncPayload.ID, DictionarySyncPayload.CODEC)
         PayloadTypeRegistry.playC2S().register(DictionaryUpdatePayload.ID, DictionaryUpdatePayload.CODEC)
+        PayloadTypeRegistry.playS2C().register(FamiliesSyncPayload.ID, FamiliesSyncPayload.CODEC)
+        PayloadTypeRegistry.playC2S().register(FamiliesUpdatePayload.ID, FamiliesUpdatePayload.CODEC)
         PayloadTypeRegistry.playS2C().register(TeamStatePayload.ID, TeamStatePayload.CODEC)
         PayloadTypeRegistry.playC2S().register(TeamActionPayload.ID, TeamActionPayload.CODEC)
         PayloadTypeRegistry.playC2S().register(TeamChatPayload.ID, TeamChatPayload.CODEC)
@@ -72,6 +78,9 @@ object Vocaboom : ModInitializer {
         }
         ServerPlayNetworking.registerGlobalReceiver(DictionaryUpdatePayload.ID) { payload, context ->
             context.server().execute { updateDictionary(context.player(), payload) }
+        }
+        ServerPlayNetworking.registerGlobalReceiver(FamiliesUpdatePayload.ID) { payload, context ->
+            context.server().execute { updateFamilies(context.player(), payload) }
         }
         ServerPlayNetworking.registerGlobalReceiver(TeamActionPayload.ID) { payload, context ->
             context.server().execute { updateTeams(context.player(), payload) }
@@ -137,6 +146,22 @@ object Vocaboom : ModInitializer {
         }
     }
 
+    private fun updateFamilies(player: ServerPlayer, payload: FamiliesUpdatePayload) {
+        if (!canManage(player)) {
+            player.displayClientMessage(Component.literal("§c[Vocaboom] Droits opérateur requis pour modifier les familles."), false)
+            sendFamilies(player)
+            return
+        }
+        val result = ServerFamilies.replaceFromJson(payload.json)
+        val prefix = if (result.success) "§d[Vocaboom] §f" else "§c[Vocaboom] "
+        player.displayClientMessage(Component.literal("$prefix${result.message}"), false)
+        if (result.success) {
+            player.server.playerList.players.forEach(::sendFamilies)
+        } else {
+            sendFamilies(player)
+        }
+    }
+
     private fun updateTeams(player: ServerPlayer, payload: TeamActionPayload) {
         val result = TeamManager.apply(player.server, player, payload)
         val prefix = if (result.success) "§d[Équipe] §f" else "§c[Équipe] "
@@ -164,12 +189,19 @@ object Vocaboom : ModInitializer {
             ServerPlayNetworking.send(player, AdminStatePayload(canManage(player)))
         }
         sendDictionary(player)
+        sendFamilies(player)
         sendTeams(player)
     }
 
     private fun sendDictionary(player: ServerPlayer) {
         if (ServerPlayNetworking.canSend(player, DictionarySyncPayload.ID)) {
             ServerPlayNetworking.send(player, DictionarySyncPayload(ServerDictionary.json()))
+        }
+    }
+
+    private fun sendFamilies(player: ServerPlayer) {
+        if (ServerPlayNetworking.canSend(player, FamiliesSyncPayload.ID)) {
+            ServerPlayNetworking.send(player, FamiliesSyncPayload(ServerFamilies.json()))
         }
     }
 

@@ -13,6 +13,7 @@ import me.oddlyoko.vocaboom.client.screen.LanguageSetupScreen
 import me.oddlyoko.vocaboom.client.screen.VoiceManagerScreen
 import me.oddlyoko.vocaboom.network.AdminStatePayload
 import me.oddlyoko.vocaboom.network.DictionarySyncPayload
+import me.oddlyoko.vocaboom.network.FamiliesSyncPayload
 import me.oddlyoko.vocaboom.network.ManagerSettingsPayload
 import me.oddlyoko.vocaboom.network.MicrophoneStatusPayload
 import me.oddlyoko.vocaboom.network.TeamChatPayload
@@ -77,6 +78,9 @@ object VocaboomClient : ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(AdminStatePayload.ID) { payload, context ->
             context.client().execute { ManagerClientState.updateAdmin(payload.canManage) }
         }
+        ClientPlayNetworking.registerGlobalReceiver(FamiliesSyncPayload.ID) { payload, context ->
+            context.client().execute { ManagerClientState.updateFamilies(payload.json) }
+        }
         ClientPlayNetworking.registerGlobalReceiver(DictionarySyncPayload.ID) { payload, context ->
             context.client().execute {
                 ManagerClientState.updateDictionary(payload.json)
@@ -113,6 +117,7 @@ object VocaboomClient : ClientModInitializer {
             statusTicks = 0
             ManagerClientState.updateAdmin(false)
             ManagerClientState.updateDictionary("[]")
+            ManagerClientState.updateFamilies("[]")
             ManagerClientState.updateTeams("[]")
             ManagerClientState.clearPings()
         }

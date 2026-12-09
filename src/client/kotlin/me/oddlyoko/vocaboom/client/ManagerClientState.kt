@@ -4,8 +4,11 @@ import com.google.gson.GsonBuilder
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import me.oddlyoko.vocaboom.Vocaboom
 import me.oddlyoko.vocaboom.client.audio.MicrophonePreferences
 import me.oddlyoko.vocaboom.network.ManagerSettingsPayload
+import net.minecraft.core.Registry
+import net.minecraft.core.registries.BuiltInRegistries
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.max
@@ -21,6 +24,7 @@ internal object ManagerClientState {
     private var settings = ManagerSettingsPayload(32, 5, 2, ManagerSettingsPayload.DEFAULT_FLAGS)
     private var canManage = false
     private var dictionaryEntries: List<DictionaryEntry> = listOf()
+    private var families: List<FamilyEntry> = listOf()
     private var teams: List<TeamEntry> = listOf()
     private var onlinePlayers: List<String> = listOf()
     private var viewerName = ""
@@ -62,6 +66,69 @@ internal object ManagerClientState {
     }
 
     fun dictionaryEntries(): List<DictionaryEntry> = dictionaryEntries
+
+    fun updateFamilies(json: String) {
+        families = try {
+            JsonParser.parseString(json).asJsonArray.map { element ->
+                val obj = element.asJsonObject
+                FamilyEntry(obj.get("name").asString, obj.getAsJsonArray("members").map { it.asString })
+            }
+        } catch (ignored: Exception) {
+            listOf()
+        }
+    }
+
+    /** Families edited in game on the server; one named like a built-in family replaces it, an empty one disables it. */
+    fun serverFamilies(): List<FamilyEntry> = families
+
+    /**
+     * Families shipped in the mod as data tags (`data/vocaboom/tags`), as the server sent them: name -> members as written
+     * in the mod's tag files (`#namespace:path` or ids), or the resolved ids when the file is not in the mod.
+     */
+    fun builtInFamilies(): Map<String, List<String>> {
+        val result = sortedMapOf<String, List<String>>()
+        collectFamilyTags(BuiltInRegistries.BLOCK, "block", result)
+        collectFamilyTags(BuiltInRegistries.ITEM, "item", result)
+        return result
+    }
+
+    private fun <T : Any> collectFamilyTags(registry: Registry<T>, kind: String, result: MutableMap<String, List<String>>) {
+        registry.tags.forEach { pair ->
+            val location = pair.first.location()
+            if (location.namespace == Vocaboom.MOD_ID) {
+                val members = rawTagValues(kind, location.path) ?: pair.second.map { registry.getKey(it.value()).toString() }
+                result[location.path] = (result[location.path].orEmpty() + members).distinct()
+            }
+        }
+    }
+
+    private fun rawTagValues(kind: String, name: String): List<String>? =
+        ManagerClientState::class.java.getResourceAsStream("/data/${Vocaboom.MOD_ID}/tags/$kind/$name.json")?.reader(Charsets.UTF_8)?.use { reader ->
+            JsonParser.parseReader(reader).asJsonObject.getAsJsonArray("values").map {
+                if (it.isJsonObject) it.asJsonObject.get("id").asString else it.asString
+            }
+        }
+
+    /** Every family name a word can target: built-in ones plus those created on the server, sorted. */
+    fun familyNames(): List<String> = (builtInFamilies().keys + families.map { it.name }).toSortedSet().toList()
+
+    fun familiesJsonWithUpsert(originalName: String?, name: String, members: List<String>): String {
+        val updated = families.filter { it.name != originalName && it.name != name } + FamilyEntry(name, members)
+        return familiesJson(updated)
+    }
+
+    fun familiesJsonWithout(name: String): String = familiesJson(families.filter { it.name != name })
+
+    private fun familiesJson(entries: List<FamilyEntry>): String {
+        val array = JsonArray()
+        for (entry in entries) {
+            val obj = JsonObject()
+            obj.addProperty("name", entry.name)
+            obj.add("members", JsonArray().apply { entry.members.forEach { add(it) } })
+            array.add(obj)
+        }
+        return GSON.toJson(array)
+    }
 
     fun dictionaryJsonWithUpsert(originalAlias: String?, alias: String, type: String, id: String): String =
         dictionaryJsonWithUpsert(originalAlias, "all", alias, MicrophonePreferences.primaryLanguage(), type, id)
@@ -272,6 +339,8 @@ internal object ManagerClientState {
     data class HistoryEntry(val time: String, val heard: String, val target: String)
 
     data class DictionaryEntry(val alias: String, val language: String, val type: String, val id: String)
+
+    data class FamilyEntry(val name: String, val members: List<String>)
 
     data class TeamMessageEntry(val time: String, val sender: String, val message: String)
 

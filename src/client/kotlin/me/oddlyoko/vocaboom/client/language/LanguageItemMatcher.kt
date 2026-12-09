@@ -118,6 +118,10 @@ internal class LanguageItemMatcher {
     private fun loadCustomDictionary(language: String, aliases: MutableMap<String, Target>) {
         for (entry in customAliases) {
             if (entry.language == "all" || entry.language == language) {
+                if (entry.type == "none") {
+                    aliases.remove(normalize(entry.alias))
+                    continue
+                }
                 val id = ResourceLocation.tryParse(entry.id)
                 if (id != null && valid(entry.type, id)) {
                     addAlias(entry.alias, target(entry.type, id), aliases)

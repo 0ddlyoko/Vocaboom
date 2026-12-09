@@ -2,6 +2,7 @@ package me.oddlyoko.vocaboom.destruction
 
 import me.oddlyoko.vocaboom.Vocaboom
 import me.oddlyoko.vocaboom.config.VocaboomConfig
+import me.oddlyoko.vocaboom.dictionary.ServerFamilies
 import me.oddlyoko.vocaboom.network.ManagerSettingsPayload.Companion.ALL_PLAYERS
 import me.oddlyoko.vocaboom.network.ManagerSettingsPayload.Companion.BLOCKS
 import me.oddlyoko.vocaboom.network.ManagerSettingsPayload.Companion.GROUND_ITEMS
@@ -27,7 +28,8 @@ import net.minecraft.world.level.entity.EntityTypeTest
 
 /**
  * Turns a spoken target into removals, honouring the server rules. A `family` target `vocaboom:<name>` is the block tag
- * and item tag `vocaboom:<name>` (see `data/vocaboom/tags`), so a datapack can add or change families without code.
+ * and item tag `vocaboom:<name>` (see `data/vocaboom/tags`), unless a family of that name was edited in game
+ * ([ServerFamilies]), which then wins.
  */
 object SpokenTargets {
     private const val HOSTILE_TRIGGER_RADIUS = 6
@@ -45,9 +47,15 @@ object SpokenTargets {
                     if (id.namespace != Vocaboom.MOD_ID) {
                         return
                     }
-                    targetBlocks = BuiltInRegistries.BLOCK.getTagOrEmpty(TagKey.create(Registries.BLOCK, id)).mapTo(LinkedHashSet()) { it.value() }
-                    targetItems = VariantFamilies.itemsForBlocks(targetBlocks) +
-                        BuiltInRegistries.ITEM.getTagOrEmpty(TagKey.create(Registries.ITEM, id)).map { it.value() }
+                    val edited = ServerFamilies.resolve(id.path)
+                    if (edited != null) {
+                        targetBlocks = edited.first
+                        targetItems = edited.second
+                    } else {
+                        targetBlocks = BuiltInRegistries.BLOCK.getTagOrEmpty(TagKey.create(Registries.BLOCK, id)).mapTo(LinkedHashSet()) { it.value() }
+                        targetItems = VariantFamilies.itemsForBlocks(targetBlocks) +
+                            BuiltInRegistries.ITEM.getTagOrEmpty(TagKey.create(Registries.ITEM, id)).map { it.value() }
+                    }
                 } else if (payload.targetType == "item" && BuiltInRegistries.ITEM.containsKey(id)) {
                     val item = BuiltInRegistries.ITEM.get(id)
                     targetItems = VariantFamilies.expand(item)
