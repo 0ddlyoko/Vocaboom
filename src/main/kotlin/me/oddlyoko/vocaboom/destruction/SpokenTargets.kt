@@ -14,6 +14,7 @@ import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.tags.TagKey
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.MobCategory
 import net.minecraft.world.entity.MobSpawnType
@@ -24,7 +25,10 @@ import net.minecraft.world.item.Items
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.entity.EntityTypeTest
 
-/** Turns a spoken target (block, item, entity, potion or family) into removals, honouring the server rules. */
+/**
+ * Turns a spoken target into removals, honouring the server rules. A `family` target `vocaboom:<name>` is the block tag
+ * and item tag `vocaboom:<name>` (see `data/vocaboom/tags`), so a datapack can add or change families without code.
+ */
 object SpokenTargets {
     private const val HOSTILE_TRIGGER_RADIUS = 6
 
@@ -37,9 +41,13 @@ object SpokenTargets {
             else -> {
                 val targetItems: Set<Item>
                 val targetBlocks: Set<Block>
-                if (payload.targetType == "family" && id == ResourceLocation.fromNamespaceAndPath(Vocaboom.MOD_ID, "tree")) {
-                    targetBlocks = VariantFamilies.treeBlocks()
-                    targetItems = VariantFamilies.itemsForBlocks(targetBlocks)
+                if (payload.targetType == "family") {
+                    if (id.namespace != Vocaboom.MOD_ID) {
+                        return
+                    }
+                    targetBlocks = BuiltInRegistries.BLOCK.getTagOrEmpty(TagKey.create(Registries.BLOCK, id)).mapTo(LinkedHashSet()) { it.value() }
+                    targetItems = VariantFamilies.itemsForBlocks(targetBlocks) +
+                        BuiltInRegistries.ITEM.getTagOrEmpty(TagKey.create(Registries.ITEM, id)).map { it.value() }
                 } else if (payload.targetType == "item" && BuiltInRegistries.ITEM.containsKey(id)) {
                     val item = BuiltInRegistries.ITEM.get(id)
                     targetItems = VariantFamilies.expand(item)

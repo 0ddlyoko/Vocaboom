@@ -18,7 +18,7 @@ import java.nio.file.Path
 object ServerDictionary {
     private val GSON: Gson = GsonBuilder().setPrettyPrinting().create()
     private const val MAX_ENTRIES = 512
-    private val TYPES = setOf("item", "block", "entity", "potion")
+    private val TYPES = setOf("item", "block", "entity", "potion", "family")
     private val ENTRIES = ArrayList<Entry>()
     private var file: Path? = null
 
@@ -88,6 +88,7 @@ object ServerDictionary {
         "block" -> BuiltInRegistries.BLOCK.containsKey(id)
         "entity" -> BuiltInRegistries.ENTITY_TYPE.containsKey(id)
         "potion" -> id.namespace == "minecraft"
+        "family" -> id.namespace == Vocaboom.MOD_ID
         else -> false
     }
 

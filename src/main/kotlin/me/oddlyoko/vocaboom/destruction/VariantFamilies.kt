@@ -89,12 +89,6 @@ object VariantFamilies {
         return result
     }
 
-    fun treeBlocks(): Set<Block> = BuiltInRegistries.BLOCK.filterTo(LinkedHashSet()) {
-        val path = BuiltInRegistries.BLOCK.getKey(it).path
-        path.endsWith("_log") || path.endsWith("_wood") || path.endsWith("_stem") || path.endsWith("_hyphae") ||
-            path.endsWith("_leaves") || path == "mangrove_roots" || path == "muddy_mangrove_roots"
-    }
-
     fun familyKey(id: ResourceLocation): String? {
         if (id.namespace != "minecraft") {
             return null
