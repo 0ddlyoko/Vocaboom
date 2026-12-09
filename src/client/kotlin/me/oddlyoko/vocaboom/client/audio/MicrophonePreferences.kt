@@ -12,8 +12,8 @@ import java.nio.file.Path
 internal object MicrophonePreferences {
     private var noMicrophone = false
     private var inputGain = 2.0f
-    private var inputDevice = "Système par défaut"
-    private var outputDevice = "Système par défaut"
+    private var inputDevice = AudioDeviceManager.DEFAULT_DEVICE
+    private var outputDevice = AudioDeviceManager.DEFAULT_DEVICE
     private var managerKeyMigrated = false
     private var onboardingComplete = false
     private var primaryLanguage = "fr_fr"
@@ -77,13 +77,13 @@ internal object MicrophonePreferences {
     fun outputDevice(): String = AudioDeviceManager.selectedOutputDevice(outputDevice)
 
     fun setInputDevice(value: String?) {
-        inputDevice = if (value.isNullOrBlank()) "Système par défaut" else value
+        inputDevice = if (value.isNullOrBlank()) AudioDeviceManager.DEFAULT_DEVICE else value
         save()
         AudioDeviceManager.syncSimpleVoiceChatInput(inputDevice)
     }
 
     fun setOutputDevice(value: String?) {
-        outputDevice = if (value.isNullOrBlank()) "Système par défaut" else value
+        outputDevice = if (value.isNullOrBlank()) AudioDeviceManager.DEFAULT_DEVICE else value
         save()
         AudioDeviceManager.syncSimpleVoiceChatOutput(outputDevice)
     }

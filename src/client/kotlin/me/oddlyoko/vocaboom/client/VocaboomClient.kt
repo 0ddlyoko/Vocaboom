@@ -214,7 +214,7 @@ object VocaboomClient : ClientModInitializer {
 
     private fun cycle(devices: List<String>, current: String, direction: Int): String {
         if (devices.isEmpty()) {
-            return "Système par défaut"
+            return AudioDeviceManager.DEFAULT_DEVICE
         }
         val index = devices.indexOf(current).coerceAtLeast(0)
         return devices[Math.floorMod(index + direction, devices.size)]

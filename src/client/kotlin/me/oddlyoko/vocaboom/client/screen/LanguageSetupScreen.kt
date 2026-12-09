@@ -2,7 +2,6 @@ package me.oddlyoko.vocaboom.client.screen
 
 import com.mojang.blaze3d.platform.InputConstants
 import me.oddlyoko.vocaboom.client.VocaboomClient
-import me.oddlyoko.vocaboom.client.audio.AudioDeviceManager
 import me.oddlyoko.vocaboom.client.audio.AudioSetupProbe
 import me.oddlyoko.vocaboom.client.audio.MicrophonePreferences
 import me.oddlyoko.vocaboom.client.language.LanguagePackManager
@@ -277,15 +276,13 @@ internal class LanguageSetupScreen(
         val bx = x + 10 + labelW
         val bw = w - 20 - labelW
         if (inside(mouseX, mouseY, bx, selectorY, bw, 20)) {
-            val selected = cycle(AudioDeviceManager.inputDevices(), MicrophonePreferences.inputDevice(), if (mouseX < bx + bw / 2.0) -1 else 1)
-            MicrophonePreferences.setInputDevice(selected)
+            val selected = VocaboomClient.cycleInputDevice(if (mouseX < bx + bw / 2.0) -1 else 1)
             probe.start()
             notice("Entrée · $selected")
             return true
         }
         if (inside(mouseX, mouseY, bx, selectorY + 24, bw, 20)) {
-            val selected = cycle(AudioDeviceManager.outputDevices(), MicrophonePreferences.outputDevice(), if (mouseX < bx + bw / 2.0) -1 else 1)
-            MicrophonePreferences.setOutputDevice(selected)
+            val selected = VocaboomClient.cycleOutputDevice(if (mouseX < bx + bw / 2.0) -1 else 1)
             notice("Sortie · $selected")
             return true
         }
@@ -481,14 +478,6 @@ internal class LanguageSetupScreen(
             font, trim(label, w - 8), x + w / 2, y + max(5, (h - 8) / 2),
             if (enabled) (if (hover) accent else WHITE) else MUTED,
         )
-    }
-
-    private fun cycle(values: List<String>, current: String, direction: Int): String {
-        if (values.isEmpty()) {
-            return "Système par défaut"
-        }
-        val index = max(0, values.indexOf(current))
-        return values[Math.floorMod(index + direction, values.size)]
     }
 
     private fun notice(message: String) {
