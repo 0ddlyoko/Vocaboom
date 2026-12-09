@@ -31,4 +31,13 @@ class RecognitionTextTest {
         val aliases = listOf("pomme", "terre", "pomme de terre", "pomme doree", "or")
         assertEquals(listOf("pomme de terre", "pomme", "terre"), RecognitionText.aliasesIn("une pomme de terre", aliases))
     }
+
+    @Test
+    fun `an alias is counted once per time it is spoken`() {
+        assertEquals(1, RecognitionText.countAlias("oh oh terre vous couter recit gravier", "terre"))
+        assertEquals(2, RecognitionText.countAlias("gravier faire gravier", "gravier"))
+        assertEquals(2, RecognitionText.countAlias("terre terre", "terre"))
+        assertEquals(1, RecognitionText.countAlias("du minerai de fer minerai", "minerai de fer"))
+        assertEquals(0, RecognitionText.countAlias("dehors", "or"))
+    }
 }

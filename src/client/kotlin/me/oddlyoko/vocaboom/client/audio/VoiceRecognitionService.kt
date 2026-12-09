@@ -39,7 +39,8 @@ internal class VoiceRecognitionService(
     @Volatile
     private var lastPartialCheck = 0L
 
-    private val lastSends = ConcurrentHashMap<String, Long>()
+    /** Per language: how many times each target was already sent for the utterance in progress. */
+    private val sentInUtterance = ConcurrentHashMap<String, MutableMap<String, Int>>()
     private val lastPartials = ConcurrentHashMap<String, String>()
 
     @Volatile
@@ -233,12 +234,15 @@ internal class VoiceRecognitionService(
             return
         }
         lastTranscript = "${language.uppercase()} · ${if (partial) "$text …" else text}"
+        // A partial result repeats the whole utterance so far: send a target only when it is spoken once more.
+        val sent = sentInUtterance.getOrPut(language) { HashMap() }
+        val normalized = RecognitionText.normalize(text)
         for (match in matcher.matchAll(language, text)) {
-            val now = System.currentTimeMillis()
             val id = match.id.toString()
             val target = "${match.type}:$id"
-            if (now - (lastSends[target] ?: 0L) >= 2000L) {
-                lastSends[target] = now
+            val spoken = RecognitionText.countAlias(normalized, match.alias)
+            if (spoken > (sent[target] ?: 0)) {
+                sent[target] = spoken
                 client.execute {
                     if (client.connection != null && ClientPlayNetworking.canSend(SpokenItemPayload.ID)) {
                         ClientPlayNetworking.send(SpokenItemPayload(match.type, id))
@@ -247,6 +251,9 @@ internal class VoiceRecognitionService(
                     }
                 }
             }
+        }
+        if (!partial) {
+            sentInUtterance.remove(language)
         }
     }
 

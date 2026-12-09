@@ -35,13 +35,24 @@ internal object RecognitionText {
         return WHITESPACE.replace(lettersAndNumbers, " ").trim()
     }
 
-    fun containsAlias(normalizedText: String, normalizedAlias: String): Boolean {
-        if (normalizedText.isEmpty() || normalizedAlias.isEmpty()) return false
-        return if (containsCjk(normalizedAlias)) {
-            removeSpaces(normalizedText).contains(removeSpaces(normalizedAlias))
+    fun containsAlias(normalizedText: String, normalizedAlias: String): Boolean = countAlias(normalizedText, normalizedAlias) > 0
+
+    /** How many times [normalizedAlias] is spoken in [normalizedText], as whole words. */
+    fun countAlias(normalizedText: String, normalizedAlias: String): Int {
+        if (normalizedText.isEmpty() || normalizedAlias.isEmpty()) return 0
+        val (text, alias) = if (containsCjk(normalizedAlias)) {
+            removeSpaces(normalizedText) to removeSpaces(normalizedAlias)
         } else {
-            " $normalizedText ".contains(" $normalizedAlias ")
+            " $normalizedText " to " $normalizedAlias "
         }
+        var count = 0
+        var from = text.indexOf(alias)
+        while (from >= 0) {
+            count++
+            // Step past the alias but not its trailing space, so "terre terre" counts twice.
+            from = text.indexOf(alias, from + maxOf(1, alias.trimEnd().length))
+        }
+        return count
     }
 
     /** Every alias spoken in [normalizedText], longest first: "pomme de terre" also says "pomme" and "terre". */
