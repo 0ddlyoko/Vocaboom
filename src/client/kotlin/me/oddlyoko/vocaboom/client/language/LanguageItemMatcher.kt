@@ -56,7 +56,8 @@ internal class LanguageItemMatcher {
         val ambiguous = HashSet<String>()
         for (item in BuiltInRegistries.ITEM) {
             val id = BuiltInRegistries.ITEM.getKey(item)
-            val target = if (item is BlockItem) Target("block", id) else Target("item", id)
+            // A seed or crop item (carrot -> carrots) is not a block id: target the item, the server finds its block.
+            val target = if (item is BlockItem && BuiltInRegistries.BLOCK.getKey(item.block) == id) Target("block", id) else Target("item", id)
             addTranslated(translations, item.descriptionId, target, aliases, tokens, ambiguous)
             if (language == "en_us") {
                 addAlias(id.path.replace('_', ' '), target, aliases)
