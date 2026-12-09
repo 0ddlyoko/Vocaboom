@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "language": "fr_fr",
+  "aliases": [
+    {"words": ["arbre", "arbres"], "type": "family", "target": "vocaboom:tree"},
+    {"words": ["minerai", "minerais"], "type": "family", "target": "vocaboom:ores"},
+    {"words": ["neige"], "type": "family", "target": "vocaboom:snow"},
+    {"words": ["terre", "herbe"], "type": "family", "target": "vocaboom:dirt"},
+    {"words": ["verre", "vitre", "vitres"], "type": "family", "target": "vocaboom:glass"},
+    {"words": ["fleur", "fleurs"], "type": "family", "target": "vocaboom:flowers"},
+    {"words": ["bois"], "type": "block", "target": "minecraft:oak_log"},
+    {"words": ["laine"], "type": "block", "target": "minecraft:white_wool"},
+    {"words": ["terre cuite"], "type": "block", "target": "minecraft:white_terracotta"},
+    {"words": ["fer", "du fer"], "type": "block", "target": "minecraft:iron_ore"},
+    {"words": ["or", "l'or", "de l'or", "d'or"], "type": "block", "target": "minecraft:gold_ore"},
+    {"words": ["diamant", "diamants"], "type": "block", "target": "minecraft:diamond_ore"},
+    {"words": ["charbon"], "type": "block", "target": "minecraft:coal_ore"},
+    {"words": ["cuivre"], "type": "block", "target": "minecraft:copper_ore"},
+    {"words": ["émeraude", "émeraudes"], "type": "block", "target": "minecraft:emerald_ore"},
+    {"words": ["lapis"], "type": "block", "target": "minecraft:lapis_ore"},
+    {"words": ["redstone"], "type": "block", "target": "minecraft:redstone_ore"},
+    {"words": ["quartz"], "type": "block", "target": "minecraft:nether_quartz_ore"},
+    {"words": ["netherite", "débris"], "type": "block", "target": "minecraft:ancient_debris"},
+    {"words": ["nether", "rack", "netherack"], "type": "block", "target": "minecraft:netherrack"}
+  ]
+}

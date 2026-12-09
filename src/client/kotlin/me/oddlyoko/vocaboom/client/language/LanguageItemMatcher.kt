@@ -1,5 +1,6 @@
 package me.oddlyoko.vocaboom.client.language
 
+import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import me.oddlyoko.vocaboom.Vocaboom
@@ -28,7 +29,8 @@ internal class LanguageItemMatcher {
             byLanguage[pack.id] = aliases
             val translations = loadTranslations(client, pack.id)
             registerMinecraftRegistry(client, pack.id, translations, aliases)
-            loadPackDictionary(pack, aliases)
+            builtInDictionary(client, pack.id)?.let { loadAliases(it, "vocaboom:dictionaries/${pack.id}.json", aliases) }
+            packDictionary(pack)?.let { loadAliases(it, pack.dictionary.toString(), aliases) }
             loadCustomDictionary(pack.id, aliases)
         }
     }
@@ -172,13 +174,28 @@ internal class LanguageItemMatcher {
         }
 
         /** Loads the pack's `dictionary.json`; a malformed entry is logged and skipped instead of dropping the rest. */
-        private fun loadPackDictionary(pack: LanguagePackManager.ActivePack, aliases: MutableMap<String, Target>) {
-            val entries = try {
-                Files.newBufferedReader(pack.dictionary, StandardCharsets.UTF_8).use { JsonParser.parseReader(it).asJsonObject.getAsJsonArray("aliases") }
+        /** The word list shipped in the mod (`assets/vocaboom/dictionaries/<language>.json`), overridable by resource packs. */
+        private fun builtInDictionary(client: Minecraft, language: String): JsonArray? {
+            val location = ResourceLocation.fromNamespaceAndPath(Vocaboom.MOD_ID, "dictionaries/$language.json")
+            return try {
+                client.resourceManager.getResource(location).map { resource ->
+                    resource.openAsReader().use { JsonParser.parseReader(it).asJsonObject.getAsJsonArray("aliases") }
+                }.orElse(null)
             } catch (exception: Exception) {
-                Vocaboom.LOGGER.warn("Dictionnaire illisible : {}", pack.dictionary, exception)
-                return
+                Vocaboom.LOGGER.warn("Dictionnaire intégré illisible : {}", location, exception)
+                null
             }
+        }
+
+        private fun packDictionary(pack: LanguagePackManager.ActivePack): JsonArray? = try {
+            Files.newBufferedReader(pack.dictionary, StandardCharsets.UTF_8).use { JsonParser.parseReader(it).asJsonObject.getAsJsonArray("aliases") }
+        } catch (exception: Exception) {
+            Vocaboom.LOGGER.warn("Dictionnaire illisible : {}", pack.dictionary, exception)
+            null
+        }
+
+        /** Registers `{ "words": [...], "type": ..., "target": ... }` entries; a malformed entry is logged and skipped. */
+        private fun loadAliases(entries: JsonArray, source: String, aliases: MutableMap<String, Target>) {
             entries.forEachIndexed { index, element ->
                 try {
                     val entry = element.asJsonObject
@@ -189,7 +206,7 @@ internal class LanguageItemMatcher {
                         entry.getAsJsonArray("words").forEach { addAlias(it.asString, target, aliases) }
                     }
                 } catch (exception: Exception) {
-                    Vocaboom.LOGGER.warn("Entrée n°{} ignorée dans {} : {}", index + 1, pack.dictionary, exception.toString())
+                    Vocaboom.LOGGER.warn("Entrée n°{} ignorée dans {} : {}", index + 1, source, exception.toString())
                 }
             }
         }
@@ -231,23 +248,25 @@ internal class LanguageItemMatcher {
             return JsonObject()
         }
 
+        /** Rows `[words, "LANG · source · type · target"]` of the built-in and pack dictionaries, for the manager screen. */
         fun activeDictionaryRows(): List<Array<String>> {
+            val client = Minecraft.getInstance()
             val result = ArrayList<Array<String>>()
             for (pack in LanguagePackManager.activePacks()) {
-                try {
-                    Files.newBufferedReader(pack.dictionary, StandardCharsets.UTF_8).use { reader ->
-                        for (element in JsonParser.parseReader(reader).asJsonObject.getAsJsonArray("aliases")) {
+                for ((source, entries) in listOf("intégré" to builtInDictionary(client, pack.id), "pack" to packDictionary(pack))) {
+                    entries?.forEach { element ->
+                        try {
                             val entry = element.asJsonObject
                             val words = entry.getAsJsonArray("words").map { it.asString }
                             result.add(
                                 arrayOf(
                                     words.joinToString(" · "),
-                                    "${pack.id.uppercase()} · ${entry.get("type").asString} · ${entry.get("target").asString}",
+                                    "${pack.id.uppercase()} · $source · ${entry.get("type").asString} · ${entry.get("target").asString}",
                                 ),
                             )
+                        } catch (ignored: Exception) {
                         }
                     }
-                } catch (ignored: Exception) {
                 }
             }
             return result

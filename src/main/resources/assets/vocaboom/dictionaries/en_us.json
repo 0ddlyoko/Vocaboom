@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "language": "en_us",
+  "aliases": [
+    {"words": ["tree", "trees"], "type": "family", "target": "vocaboom:tree"},
+    {"words": ["ore", "ores"], "type": "family", "target": "vocaboom:ores"},
+    {"words": ["snow"], "type": "family", "target": "vocaboom:snow"},
+    {"words": ["dirt", "grass"], "type": "family", "target": "vocaboom:dirt"},
+    {"words": ["glass"], "type": "family", "target": "vocaboom:glass"},
+    {"words": ["flower", "flowers"], "type": "family", "target": "vocaboom:flowers"},
+    {"words": ["wood"], "type": "block", "target": "minecraft:oak_log"},
+    {"words": ["wool"], "type": "block", "target": "minecraft:white_wool"},
+    {"words": ["iron"], "type": "block", "target": "minecraft:iron_ore"},
+    {"words": ["gold"], "type": "block", "target": "minecraft:gold_ore"},
+    {"words": ["diamond", "diamonds"], "type": "block", "target": "minecraft:diamond_ore"},
+    {"words": ["coal"], "type": "block", "target": "minecraft:coal_ore"},
+    {"words": ["copper"], "type": "block", "target": "minecraft:copper_ore"},
+    {"words": ["emerald", "emeralds"], "type": "block", "target": "minecraft:emerald_ore"},
+    {"words": ["lapis"], "type": "block", "target": "minecraft:lapis_ore"},
+    {"words": ["redstone"], "type": "block", "target": "minecraft:redstone_ore"},
+    {"words": ["quartz"], "type": "block", "target": "minecraft:nether_quartz_ore"},
+    {"words": ["netherite", "debris"], "type": "block", "target": "minecraft:ancient_debris"},
+    {"words": ["nether", "netherrack"], "type": "block", "target": "minecraft:netherrack"}
+  ]
+}
