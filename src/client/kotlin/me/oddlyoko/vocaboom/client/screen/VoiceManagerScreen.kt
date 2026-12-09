@@ -587,7 +587,11 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         val numericLabels = if (compact()) {
             arrayOf("Passifs", "Hostiles +", "Chunks")
         } else {
-            arrayOf("Passifs · 4–128", "Hostiles + · 1–20", "Rayon chunks · 0–6")
+            arrayOf(
+                "Passifs · ${rangeLabel(ManagerSettingsPayload.ENTITY_RADIUS_RANGE)}",
+                "Hostiles + · ${rangeLabel(ManagerSettingsPayload.HOSTILE_SPAWN_RANGE)}",
+                "Rayon chunks · ${rangeLabel(ManagerSettingsPayload.CHUNK_RADIUS_RANGE)}",
+            )
         }
 
         for (i in numericLabels.indices) {
@@ -629,6 +633,8 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             context.text(font, permission, x, apply.y + 9, if (canManage) GREEN else MUTED)
         }
     }
+
+    private fun rangeLabel(range: IntRange): String = "${range.first}–${range.last}"
 
     /** Height of the numeric settings panel at the top of the Règles tab. */
     private fun rulesNumericH(): Int = if (compact()) 52 else 58
@@ -1781,9 +1787,9 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         }
 
         try {
-            val radius = max(4, min(128, radiusField!!.value.toInt()))
-            val spawns = max(1, min(20, spawnField!!.value.toInt()))
-            val chunks = max(0, min(6, chunkField!!.value.toInt()))
+            val radius = radiusField!!.value.toInt().coerceIn(ManagerSettingsPayload.ENTITY_RADIUS_RANGE)
+            val spawns = spawnField!!.value.toInt().coerceIn(ManagerSettingsPayload.HOSTILE_SPAWN_RANGE)
+            val chunks = chunkField!!.value.toInt().coerceIn(ManagerSettingsPayload.CHUNK_RADIUS_RANGE)
             if (ClientPlayNetworking.canSend(ManagerSettingsPayload.ID)) {
                 ClientPlayNetworking.send(ManagerSettingsPayload(radius, spawns, chunks, localFlags))
                 notice("Réglages envoyés au serveur")

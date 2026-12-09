@@ -22,7 +22,7 @@ internal object ManagerClientState {
     private val TEAM_MESSAGES = ArrayDeque<TeamMessageEntry>()
     private val PINGS = ArrayList<PingEntry>()
     private val GSON = GsonBuilder().disableHtmlEscaping().create()
-    private var settings = ManagerSettingsPayload(32, 5, 2, ManagerSettingsPayload.DEFAULT_FLAGS)
+    private var settings = ManagerSettingsPayload.DEFAULTS
     private var canManage = false
     private var dictionaryEntries: List<DictionaryEntry> = listOf()
     private var families: List<FamilyEntry> = listOf()

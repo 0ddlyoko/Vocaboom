@@ -10,12 +10,10 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 internal object VocaboomConfig {
-    private const val DEFAULT_ENTITY_RADIUS = 32
-    private const val DEFAULT_CHUNK_RADIUS = 2
-    private var entityRadius = DEFAULT_ENTITY_RADIUS
-    private var hostileSpawnCount = 5
-    private var chunkRadius = DEFAULT_CHUNK_RADIUS
-    private var flags = ManagerSettingsPayload.DEFAULT_FLAGS
+    private var entityRadius = ManagerSettingsPayload.DEFAULTS.entityRadius
+    private var hostileSpawnCount = ManagerSettingsPayload.DEFAULTS.hostileSpawnCount
+    private var chunkRadius = ManagerSettingsPayload.DEFAULTS.chunkRadius
+    private var flags = ManagerSettingsPayload.DEFAULTS.flags
     private var configFile: Path? = null
 
     fun load() {
@@ -29,13 +27,13 @@ internal object VocaboomConfig {
             }
             val root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).asJsonObject
             if (root.has("entity_radius")) {
-                entityRadius = root.get("entity_radius").asInt.coerceIn(4, 128)
+                entityRadius = root.get("entity_radius").asInt.coerceIn(ManagerSettingsPayload.ENTITY_RADIUS_RANGE)
             }
             if (root.has("hostile_spawn_count")) {
-                hostileSpawnCount = root.get("hostile_spawn_count").asInt.coerceIn(1, 20)
+                hostileSpawnCount = root.get("hostile_spawn_count").asInt.coerceIn(ManagerSettingsPayload.HOSTILE_SPAWN_RANGE)
             }
             if (root.has("chunk_radius")) {
-                chunkRadius = root.get("chunk_radius").asInt.coerceIn(0, 6)
+                chunkRadius = root.get("chunk_radius").asInt.coerceIn(ManagerSettingsPayload.CHUNK_RADIUS_RANGE)
             }
             if (root.has("flags")) {
                 flags = root.get("flags").asInt and ManagerSettingsPayload.ALL_FLAGS
@@ -56,9 +54,9 @@ internal object VocaboomConfig {
     fun payload(): ManagerSettingsPayload = ManagerSettingsPayload(entityRadius, hostileSpawnCount, chunkRadius, flags)
 
     fun apply(settings: ManagerSettingsPayload) {
-        entityRadius = settings.entityRadius.coerceIn(4, 128)
-        hostileSpawnCount = settings.hostileSpawnCount.coerceIn(1, 20)
-        chunkRadius = settings.chunkRadius.coerceIn(0, 6)
+        entityRadius = settings.entityRadius.coerceIn(ManagerSettingsPayload.ENTITY_RADIUS_RANGE)
+        hostileSpawnCount = settings.hostileSpawnCount.coerceIn(ManagerSettingsPayload.HOSTILE_SPAWN_RANGE)
+        chunkRadius = settings.chunkRadius.coerceIn(ManagerSettingsPayload.CHUNK_RADIUS_RANGE)
         flags = settings.flags and ManagerSettingsPayload.ALL_FLAGS
         save()
     }

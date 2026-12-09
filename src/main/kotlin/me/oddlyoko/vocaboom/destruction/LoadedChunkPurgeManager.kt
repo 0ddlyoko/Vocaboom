@@ -1,5 +1,6 @@
 package me.oddlyoko.vocaboom.destruction
 
+import me.oddlyoko.vocaboom.network.ManagerSettingsPayload
 import me.oddlyoko.vocaboom.team.base.TeamClaimManager
 import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
@@ -62,7 +63,7 @@ object LoadedChunkPurgeManager {
 
     /** Closest chunks first, round-robin over [players], capped at [MAX_CHUNKS_PER_JOB]; unloaded chunks are skipped. */
     private fun loadedChunksAround(players: List<ServerPlayer>, requestedRadius: Int): List<LoadedChunk> {
-        val radius = requestedRadius.coerceIn(0, 6)
+        val radius = requestedRadius.coerceIn(ManagerSettingsPayload.CHUNK_RADIUS_RANGE)
         val result = ArrayList<LoadedChunk>()
         val positions = HashSet<ChunkKey>()
         val offsets = ArrayList<ChunkOffset>()
