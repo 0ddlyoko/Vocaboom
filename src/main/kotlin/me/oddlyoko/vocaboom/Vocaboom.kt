@@ -1,6 +1,5 @@
 package me.oddlyoko.vocaboom
 
-import net.minecraft.server.permissions.Permissions
 import me.oddlyoko.vocaboom.config.VocaboomConfig
 import me.oddlyoko.vocaboom.content.ModContent
 import me.oddlyoko.vocaboom.destruction.LoadedChunkPurgeManager
@@ -37,13 +36,18 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking
 import net.minecraft.network.chat.Component
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.server.permissions.Permissions
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
+import java.util.UUID
 
 object Vocaboom : ModInitializer {
     const val MOD_ID = "vocaboom"
     val LOGGER: Logger = LoggerFactory.getLogger(MOD_ID)
     private var teamSyncTicks = 0
+
+    /** Manager rights last sent to each player, to resend them when the player is opped or deopped. */
+    private val SENT_ADMIN_STATE = HashMap<UUID, Boolean>()
 
     override fun onInitialize() {
         ModContent.initialize()
@@ -102,12 +106,14 @@ object Vocaboom : ModInitializer {
         ServerPlayConnectionEvents.DISCONNECT.register { handler, server ->
             server.execute {
                 MicrophoneEnforcementManager.playerLeft(handler.player)
+                SENT_ADMIN_STATE.remove(handler.player.uuid)
                 server.execute { broadcastTeams(server) }
             }
         }
         ServerLifecycleEvents.SERVER_STOPPING.register { server ->
             MicrophoneEnforcementManager.serverStopping(server)
             LoadedChunkPurgeManager.serverStopping(server)
+            SENT_ADMIN_STATE.clear()
         }
         ServerTickEvents.END_SERVER_TICK.register(LoadedChunkPurgeManager::tick)
         ServerTickEvents.END_SERVER_TICK.register { server ->
@@ -117,6 +123,8 @@ object Vocaboom : ModInitializer {
             if (++teamSyncTicks >= 20) {
                 teamSyncTicks = 0
                 broadcastTeams(server)
+                server.playerList.players.filter { SENT_ADMIN_STATE[it.uuid] != null && SENT_ADMIN_STATE[it.uuid] != canManage(it) }
+                    .forEach(::sendManagementState)
             }
         }
     }
@@ -192,7 +200,9 @@ object Vocaboom : ModInitializer {
 
     private fun sendManagementState(player: ServerPlayer) {
         if (ServerPlayNetworking.canSend(player, AdminStatePayload.ID)) {
-            ServerPlayNetworking.send(player, AdminStatePayload(canManage(player)))
+            val canManage = canManage(player)
+            SENT_ADMIN_STATE[player.uuid] = canManage
+            ServerPlayNetworking.send(player, AdminStatePayload(canManage))
         }
         sendDictionary(player)
         sendFamilies(player)
