@@ -46,7 +46,7 @@ internal object LanguagePackManager {
     private lateinit var root: Path
 
     @Volatile
-    private var catalogStatus = "Catalogue local prêt"
+    private var catalogStatus = "Chargement du catalogue…"
 
     @Synchronized
     fun initialize() {
@@ -56,7 +56,6 @@ internal object LanguagePackManager {
             Files.createDirectories(root)
         } catch (ignored: IOException) {
         }
-        loadFallbackCatalog()
         refreshCatalog()
     }
 
@@ -412,31 +411,6 @@ internal object LanguagePackManager {
                 )
             }
         }
-    }
-
-    @Synchronized
-    /** Used until the online catalog answers; must match `manifest.json` of the language-pack repository. */
-    private fun loadFallbackCatalog() {
-        val release = "https://github.com/0ddlyoko/vocaboom-language-packs/releases/download/v1.0.0"
-        val fallback = listOf(
-            CatalogPack(
-                "fr_fr", "French", "Français", "small", "Small", "1.0.0",
-                URI.create("$release/vocaboom-fr_fr-small-1.0.0.zip"),
-                42209174L, "572A6C750E279FC2C2509C1AC7536EEB0ABF18C5661E42E0DBECDC887BF82F40",
-                "Reconnaissance légère et approximative, idéale pour les petits PC.",
-                "≈300 Mo de RAM · petits PC et Raspberry Pi",
-                true,
-            ),
-            CatalogPack(
-                "en_us", "English (United States)", "English (US)", "small", "Small", "1.0.0",
-                URI.create("$release/vocaboom-en_us-small-1.0.0.zip"),
-                41187895L, "8F9043F3F4C91B38AEAC78293B65E5F22CF19521212720604C7E565E6A72C825",
-                "Lightweight, approximate recognition, ideal for low-end PCs.",
-                "≈300 MB of RAM · low-end PCs and Raspberry Pi",
-                true,
-            ),
-        )
-        fallback.forEach { CATALOG[it.key()] = it }
     }
 
     @Synchronized
