@@ -1,6 +1,5 @@
 package me.oddlyoko.vocaboom.team
 
-import net.minecraft.server.permissions.Permissions
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonArray
@@ -9,8 +8,9 @@ import me.oddlyoko.vocaboom.network.TeamActionPayload
 import me.oddlyoko.vocaboom.team.base.TeamClaimManager
 import net.minecraft.network.chat.Component
 import net.minecraft.server.MinecraftServer
-import net.minecraft.server.permissions.LevelBasedPermissionSet
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.server.permissions.LevelBasedPermissionSet
+import net.minecraft.server.permissions.Permissions
 import net.minecraft.world.scores.PlayerTeam
 
 object TeamManager {
@@ -194,7 +194,7 @@ object TeamManager {
         requireOperator(server, actor)
         val team = requireTeam(server, requestedTeam)
         val normalized = mode.uppercase()
-        if (normalized != "OPEN" && normalized != "ISOLATED" && normalized != "PROXIMITY") {
+        if (normalized != TeamClaimManager.VOICE_OPEN && normalized != TeamClaimManager.VOICE_ISOLATED && normalized != TeamClaimManager.VOICE_PROXIMITY) {
             throw IllegalArgumentException("Mode vocal invalide")
         }
         TeamClaimManager.setVoiceMode(team.name, normalized)

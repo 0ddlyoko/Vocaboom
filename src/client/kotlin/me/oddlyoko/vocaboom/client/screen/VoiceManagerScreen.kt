@@ -24,6 +24,7 @@ import me.oddlyoko.vocaboom.network.FamiliesUpdatePayload
 import me.oddlyoko.vocaboom.network.ManagerSettingsPayload
 import me.oddlyoko.vocaboom.network.TeamActionPayload
 import me.oddlyoko.vocaboom.network.TeamChatPayload
+import me.oddlyoko.vocaboom.team.base.TeamClaimManager
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphicsExtractor
@@ -1761,10 +1762,10 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
     }
 
     private fun nextVoiceMode(teamName: String): String =
-        when (ManagerClientState.teams().firstOrNull { it.name == teamName }?.voiceMode ?: "OPEN") {
-            "OPEN" -> "ISOLATED"
-            "ISOLATED" -> "PROXIMITY"
-            else -> "OPEN"
+        when (ManagerClientState.teams().firstOrNull { it.name == teamName }?.voiceMode ?: TeamClaimManager.VOICE_OPEN) {
+            TeamClaimManager.VOICE_OPEN -> TeamClaimManager.VOICE_ISOLATED
+            TeamClaimManager.VOICE_ISOLATED -> TeamClaimManager.VOICE_PROXIMITY
+            else -> TeamClaimManager.VOICE_OPEN
         }
 
     private fun sendTeamAction(action: String, team: String, value: String) {

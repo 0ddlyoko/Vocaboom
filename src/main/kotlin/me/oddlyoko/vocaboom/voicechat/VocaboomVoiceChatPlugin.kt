@@ -164,12 +164,12 @@ object VocaboomVoiceChatPlugin : VoicechatPlugin {
             MANAGED_GROUPS.add(id)
             val mode = TeamClaimManager.voiceMode(team.name)
             val existing = api.getGroup(id)
-            if (mode == "PROXIMITY") {
+            if (mode == TeamClaimManager.VOICE_PROXIMITY) {
                 if (existing != null) {
                     api.removeGroup(id)
                 }
             } else {
-                val desired = if (mode == "ISOLATED") Group.Type.ISOLATED else Group.Type.OPEN
+                val desired = groupType(mode)
                 if (existing != null && existing.type !== desired) {
                     api.removeGroup(id)
                 }
@@ -195,13 +195,13 @@ object VocaboomVoiceChatPlugin : VoicechatPlugin {
             return
         }
         val mode = TeamClaimManager.voiceMode(team.name)
-        if (mode == "PROXIMITY") {
+        if (mode == TeamClaimManager.VOICE_PROXIMITY) {
             clearManagedGroup(connection)
             return
         }
         val id = groupId(team.name)
         MANAGED_GROUPS.add(id)
-        val group = api.getGroup(id) ?: buildGroup(api, team.name, id, if (mode == "ISOLATED") Group.Type.ISOLATED else Group.Type.OPEN)
+        val group = api.getGroup(id) ?: buildGroup(api, team.name, id, groupType(mode))
         val current = connection.group
         if (current == null || current.id != group.id) {
             connection.group = group
@@ -231,4 +231,7 @@ object VocaboomVoiceChatPlugin : VoicechatPlugin {
 
     private fun groupId(teamName: String): UUID =
         UUID.nameUUIDFromBytes("vocaboom:team:$teamName".toByteArray(StandardCharsets.UTF_8))
+
+    private fun groupType(mode: String): Group.Type =
+        if (mode == TeamClaimManager.VOICE_ISOLATED) Group.Type.ISOLATED else Group.Type.OPEN
 }

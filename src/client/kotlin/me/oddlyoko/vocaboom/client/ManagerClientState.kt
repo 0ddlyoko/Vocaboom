@@ -6,6 +6,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import me.oddlyoko.vocaboom.Vocaboom
 import me.oddlyoko.vocaboom.network.ManagerSettingsPayload
+import me.oddlyoko.vocaboom.team.base.TeamClaimManager
 import me.oddlyoko.vocaboom.util.stringOr
 import net.minecraft.core.Registry
 import net.minecraft.core.registries.BuiltInRegistries
@@ -232,7 +233,7 @@ internal object ManagerClientState {
                         members,
                         obj.stringOr("leader"),
                         officers,
-                        if (obj.has("voice_mode")) obj.stringOr("voice_mode") else "OPEN",
+                        obj.stringOr("voice_mode", TeamClaimManager.VOICE_OPEN),
                         onlineMembers.toList(),
                         base,
                     ),
