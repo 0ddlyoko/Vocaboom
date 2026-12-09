@@ -94,7 +94,7 @@ object TeamManager {
     private fun leave(server: MinecraftServer, player: ServerPlayer): ActionResult {
         val team = player.team ?: throw IllegalArgumentException("Ce joueur n'appartient à aucune équipe")
         if (TeamClaimManager.isLeader(team.name, player)) {
-            throw IllegalArgumentException("Designez d'abord un nouveau chef")
+            throw IllegalArgumentException("Désignez d'abord un nouveau chef")
         }
         TeamClaimManager.removeOfficer(team.name, player.gameProfile.name)
         run(server, "team leave ${player.gameProfile.name}")
@@ -108,7 +108,7 @@ object TeamManager {
         TeamClaimManager.setLeader(server, team.name, player)
         return ActionResult(
             true,
-            "${player.gameProfile.name} devient chef de « ${team.name} » et recoit les objets de base",
+            "${player.gameProfile.name} devient chef de « ${team.name} » et reçoit les objets de base",
             "",
         )
     }
@@ -133,7 +133,7 @@ object TeamManager {
         target.sendSystemMessage(Component.literal(
                 "§b[Équipe] §f${actor.gameProfile.name} vous invite dans §d${team.name}§f. Ouvrez Échap > VOCABOOM > Équipes.",
             ))
-        return ActionResult(true, "Invitation envoyee a ${target.gameProfile.name}", "")
+        return ActionResult(true, "Invitation envoyée à ${target.gameProfile.name}", "")
     }
 
     private fun accept(server: MinecraftServer, actor: ServerPlayer): ActionResult {
@@ -158,7 +158,7 @@ object TeamManager {
 
     private fun decline(actor: ServerPlayer): ActionResult {
         INVITATIONS.remove(actor.gameProfile.name.lowercase()) ?: throw IllegalArgumentException("Aucune invitation valide")
-        return ActionResult(true, "Invitation refusee", "")
+        return ActionResult(true, "Invitation refusée", "")
     }
 
     private fun officer(server: MinecraftServer, actor: ServerPlayer, requestedTeam: String, playerName: String): ActionResult {
@@ -170,9 +170,9 @@ object TeamManager {
             throw IllegalArgumentException("Équipe introuvable")
         }
         if (!actor.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER) && !TeamClaimManager.isLeader(team.name, actor)) {
-            throw IllegalArgumentException("Seul le chef ou un operateur gere les officiers")
+            throw IllegalArgumentException("Seul le chef ou un opérateur gère les officiers")
         }
-        val required = require(playerName, "Selectionnez un membre")
+        val required = require(playerName, "Sélectionnez un membre")
         if (team.players.none { it.equals(required, ignoreCase = true) }) {
             throw IllegalArgumentException("Ce joueur n'est pas membre de l'équipe")
         }
@@ -210,7 +210,7 @@ object TeamManager {
 
     private fun requireOperator(server: MinecraftServer, actor: ServerPlayer) {
         if (!server.isSingleplayer && !actor.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
-            throw IllegalArgumentException("Droits operateur requis")
+            throw IllegalArgumentException("Droits opérateur requis")
         }
     }
 
@@ -227,11 +227,11 @@ object TeamManager {
             ?: throw IllegalArgumentException("Équipe introuvable")
 
     private fun onlinePlayer(server: MinecraftServer, name: String): ServerPlayer {
-        val required = require(name, "Selectionnez un joueur connecte")
+        val required = require(name, "Sélectionnez un joueur connecté")
         if (!required.matches(Regex("[A-Za-z0-9_]{1,16}"))) {
             throw IllegalArgumentException("Nom de joueur invalide")
         }
-        return server.playerList.getPlayerByName(required) ?: throw IllegalArgumentException("Ce joueur n'est plus connecte")
+        return server.playerList.getPlayerByName(required) ?: throw IllegalArgumentException("Ce joueur n'est plus connecté")
     }
 
     /** Blank in the sense of Java's `String.isBlank` (a non-breaking space is not blank). */

@@ -36,7 +36,7 @@ internal object ManagerClientState {
 
     fun updateSettings(value: ManagerSettingsPayload) {
         settings = value
-        addHistory("Systeme", "Reglages serveur synchronises")
+        addHistory("Système", "Réglages serveur synchronisés")
     }
 
     fun canManage(): Boolean = canManage
