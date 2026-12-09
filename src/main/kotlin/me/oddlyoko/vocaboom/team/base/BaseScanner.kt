@@ -60,7 +60,7 @@ object BaseScanner {
             return false
         }
         val data = stack.get(DataComponents.CUSTOM_DATA)
-        return data != null && data.contains(MARKER) && data.unsafe.getBoolean(MARKER)
+        return data?.copyTag()?.getBoolean(MARKER) == true
     }
 
     private fun automaticScan(server: MinecraftServer) {

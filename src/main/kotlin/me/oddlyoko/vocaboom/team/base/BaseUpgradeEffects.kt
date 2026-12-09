@@ -30,7 +30,7 @@ internal object BaseUpgradeEffects {
         while (iterator.hasNext()) {
             val animation = iterator.next()
             val world = findWorld(server, animation.dimension)
-            if (world != null && world.hasChunkAt(animation.pos)) {
+            if (world != null && world.isLoaded(animation.pos)) {
                 renderTick(world, animation)
                 animation.age++
                 if (animation.age > DURATION_TICKS) {

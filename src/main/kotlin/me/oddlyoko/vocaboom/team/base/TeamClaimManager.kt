@@ -184,7 +184,7 @@ object TeamClaimManager {
         save()
         val baseWorld = world(actor.server, upgraded.dimension)
         val basePos = BlockPos(upgraded.x, upgraded.y, upgraded.z)
-        if (baseWorld != null && baseWorld.hasChunkAt(basePos)) {
+        if (baseWorld != null && baseWorld.isLoaded(basePos)) {
             synchronizeStandardAppearance(baseWorld, basePos, nextRadius)
             VISUALIZED_BASES.add(visualKey(upgraded))
             BaseUpgradeEffects.start(baseWorld, basePos, nextRadius)
@@ -237,7 +237,7 @@ object TeamClaimManager {
             return false
         }
         val data = stack.get(DataComponents.CUSTOM_DATA)
-        return data != null && data.contains(BANNER_MARKER) && data.unsafe.getBoolean(BANNER_MARKER)
+        return data?.copyTag()?.getBoolean(BANNER_MARKER) == true
     }
 
     private fun onUseBlock(rawPlayer: Player, world: Level, hand: InteractionHand, hit: BlockHitResult): InteractionResult {
@@ -348,10 +348,10 @@ object TeamClaimManager {
             val base = entry.value.base ?: continue
             val world = world(server, base.dimension)
             val pos = BlockPos(base.x, base.y, base.z)
-            if (world != null && world.hasChunkAt(pos) && !isClaimStandard(world.getBlockState(pos))) {
+            if (world != null && world.isLoaded(pos) && !isClaimStandard(world.getBlockState(pos))) {
                 entry.setValue(entry.value.copy(base = null))
                 changed = true
-            } else if (world != null && world.hasChunkAt(pos) && VISUALIZED_BASES.add(visualKey(base))) {
+            } else if (world != null && world.isLoaded(pos) && VISUALIZED_BASES.add(visualKey(base))) {
                 synchronizeStandardAppearance(world, pos, base.radius)
             }
         }
