@@ -31,7 +31,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 internal object LanguagePackManager {
-    const val CATALOG_URL = "https://raw.githubusercontent.com/LeKyks77/voice-destroy-language-packs/main/manifest.json"
+    const val CATALOG_URL = "https://raw.githubusercontent.com/0ddlyoko/vocaboom-language-packs/main/manifest.json"
     private const val MAX_ARCHIVE_SIZE = 2147483648L
     private const val MAX_EXTRACTED_SIZE = 12884901888L
     private val HTTP: HttpClient = HttpClient.newBuilder()
@@ -405,39 +405,25 @@ internal object LanguagePackManager {
     }
 
     @Synchronized
+    /** Used until the online catalog answers; must match `manifest.json` of the language-pack repository. */
     private fun loadFallbackCatalog() {
+        val release = "https://github.com/0ddlyoko/vocaboom-language-packs/releases/download/v1.0.0"
         val fallback = listOf(
             CatalogPack(
-                "fr_fr", "French", "Français", "small", "Small", "1.1.0",
-                URI.create("https://github.com/LeKyks77/voice-destroy-language-packs/releases/download/packs-v1.1.0/voice-destroy-language-fr_fr-small-1.1.0.zip"),
-                42211406L, "8C10CF725A5B6DA4E2F32C0C5A62BF3AB56BB002AD157F69D29C5FEC2D1F5203",
-                "Reconnaissance légère et plus approximative, idéale pour les petits PC.",
-                "Environ 300 Mo de RAM · petits PC et Raspberry Pi",
+                "fr_fr", "French", "Français", "small", "Small", "1.0.0",
+                URI.create("$release/vocaboom-fr_fr-small-1.0.0.zip"),
+                42209174L, "572A6C750E279FC2C2509C1AC7536EEB0ABF18C5661E42E0DBECDC887BF82F40",
+                "Reconnaissance légère et approximative, idéale pour les petits PC.",
+                "≈300 Mo de RAM · petits PC et Raspberry Pi",
                 true,
             ),
             CatalogPack(
-                "fr_fr", "French", "Français", "normal", "Normal", "1.1.0",
-                URI.create("https://github.com/LeKyks77/voice-destroy-language-packs/releases/download/packs-v1.1.0/voice-destroy-language-fr_fr-normal-1.1.0.zip"),
-                1521755814L, "C4756B00E3B71728D4F54E86C9528CD45546E4BA18CBF2E458CDF9CADBC56309",
-                "Reconnaissance plus précise, mais modèle très lourd réservé aux PC puissants.",
-                "Jusqu’à 16 Go de RAM · Intel i7 ou AMD Ryzen récent recommandé",
-                false,
-            ),
-            CatalogPack(
-                "en_us", "English (United States)", "English (US)", "small", "Small", "1.1.0",
-                URI.create("https://github.com/LeKyks77/voice-destroy-language-packs/releases/download/packs-v1.1.0/voice-destroy-language-en_us-small-1.1.0.zip"),
-                41189848L, "DD5B8A89B21EC0674139B738ADE34BFB91CDF6D4BAFF9A6C476BBA11D67A64A0",
-                "Lightweight, approximate recognition designed for low-end computers.",
-                "Around 300 MB RAM · low-end PCs and Raspberry Pi",
+                "en_us", "English (United States)", "English (US)", "small", "Small", "1.0.0",
+                URI.create("$release/vocaboom-en_us-small-1.0.0.zip"),
+                41187895L, "8F9043F3F4C91B38AEAC78293B65E5F22CF19521212720604C7E565E6A72C825",
+                "Lightweight, approximate recognition, ideal for low-end PCs.",
+                "≈300 MB of RAM · low-end PCs and Raspberry Pi",
                 true,
-            ),
-            CatalogPack(
-                "en_us", "English (United States)", "English (US)", "normal", "Normal", "1.1.0",
-                URI.create("https://github.com/LeKyks77/voice-destroy-language-packs/releases/download/packs-v1.1.0/voice-destroy-language-en_us-normal-1.1.0.zip"),
-                1911397674L, "4927489029760B7ECA2ECB566FB2D6BD027F1E08D93B2F5401BEDEDC52E01AFB",
-                "More accurate recognition with a very large model intended for powerful PCs.",
-                "Up to 16 GB RAM · recent Intel i7 or AMD Ryzen recommended",
-                false,
             ),
         )
         fallback.forEach { CATALOG[it.key()] = it }
