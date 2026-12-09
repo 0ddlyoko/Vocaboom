@@ -313,7 +313,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         context.text(font, tab.title, l.contentX + 9, l.y + 20, WHITE)
         context.text(font, tab.subtitle, l.contentX + 9, l.y + 38, MUTED)
         drawMicBadge(context, l.right() - 98, l.y + 21, 88)
-        context.text(font, "Échap > VOCABOOM · V : voice chat · B : analyse", l.x + 16, l.bottom() - 24, 0xFF59657D.toInt())
+        context.text(font, "Échap > VOCABOOM · ${VocaboomClient.toggleKeyName()} : analyse", l.x + 16, l.bottom() - 24, 0xFF59657D.toInt())
     }
 
     private fun drawCompactChrome(context: GuiGraphicsExtractor, l: Layout, mouseX: Int, mouseY: Int) {

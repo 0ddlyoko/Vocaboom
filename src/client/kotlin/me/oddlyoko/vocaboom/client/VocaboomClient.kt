@@ -48,6 +48,7 @@ object VocaboomClient : ClientModInitializer {
     private var onboardingShown = false
     private var lastVoiceChatMuted = false
     private var lastSharedAudioAvailable = false
+    private var toggleKey: KeyMapping? = null
 
     override fun onInitializeClient() {
         MicrophonePreferences.load()
@@ -58,6 +59,7 @@ object VocaboomClient : ClientModInitializer {
         val toggle = KeyMappingHelper.registerKeyMapping(
             KeyMapping("key.vocaboom.toggle", InputConstants.Type.KEYBOARD, InputConstants.KEY_F9, category),
         )
+        toggleKey = toggle
         val manager = KeyMappingHelper.registerKeyMapping(
             KeyMapping("key.vocaboom.manager", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.value, category),
         )
@@ -231,6 +233,9 @@ object VocaboomClient : ClientModInitializer {
     fun playTestTone() {
         voice?.playTestTone()
     }
+
+    /** The key currently bound to start or stop word analysis, as shown in the controls screen. */
+    fun toggleKeyName(): String = toggleKey?.translatedKeyMessage?.string ?: "F9"
 
     fun toggleVoiceFromManager() {
         val client = Minecraft.getInstance()
