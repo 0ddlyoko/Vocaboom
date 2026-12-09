@@ -318,7 +318,7 @@ internal object LanguagePackManager {
         }
     }
 
-    private fun parseCatalog(json: String): List<CatalogPack> {
+    internal fun parseCatalog(json: String): List<CatalogPack> {
         val rootObject = JsonParser.parseString(json).asJsonObject
         val schema = rootObject.get("schema_version").asInt
         val result = ArrayList<CatalogPack>()

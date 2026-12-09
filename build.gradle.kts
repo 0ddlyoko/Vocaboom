@@ -43,6 +43,10 @@ dependencies {
     compileOnly("de.maxhenkel.voicechat:voicechat-api:${property("voicechat_api_version")}")
     implementation("com.alphacephei:vosk:$voskVersion")
     include("com.alphacephei:vosk:$voskVersion")
+
+    testImplementation(platform("org.junit:junit-bom:${property("junit_version")}"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 java {
@@ -51,10 +55,17 @@ java {
 }
 
 kotlin {
+    target.compilations.named("test") {
+        associateWith(target.compilations.getByName("client"))
+    }
     compilerOptions {
         jvmTarget = JvmTarget.JVM_21
         freeCompilerArgs.add("-Xjdk-release=21")
     }
+}
+
+tasks.test {
+    useJUnitPlatform()
 }
 
 tasks.processResources {
