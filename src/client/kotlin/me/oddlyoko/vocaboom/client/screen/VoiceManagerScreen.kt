@@ -1641,7 +1641,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             }
             return true
         }
-        if (tab == Tab.TEAM_CHAT && teamChatField?.isFocused == true && (keyCode == 257 || keyCode == 335)) {
+        if (tab == Tab.TEAM_CHAT && teamChatField?.isFocused == true && (keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER)) {
             sendTeamChat()
             return true
         }

@@ -56,7 +56,7 @@ object VocaboomClient : ClientModInitializer {
         LanguagePackManager.initialize()
         val category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(Vocaboom.MOD_ID, "main"))
         val toggle = KeyMappingHelper.registerKeyMapping(
-            KeyMapping("key.vocaboom.toggle", InputConstants.Type.KEYBOARD, 66, category),
+            KeyMapping("key.vocaboom.toggle", InputConstants.Type.KEYBOARD, InputConstants.KEY_F9, category),
         )
         val manager = KeyMappingHelper.registerKeyMapping(
             KeyMapping("key.vocaboom.manager", InputConstants.Type.KEYBOARD, -1, category),

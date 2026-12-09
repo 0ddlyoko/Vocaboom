@@ -193,27 +193,27 @@ internal class HudEditorScreen(private val parent: Screen) : Screen(Component.li
 
     override fun keyPressed(event: KeyEvent): Boolean {
         val keyCode = event.key()
-        if (keyCode == 82) {
+        if (keyCode == InputConstants.KEY_R) {
             HudPreferences.reset(selected)
             return true
         }
-        if (keyCode == 86) {
+        if (keyCode == InputConstants.KEY_V) {
             toggleSelected()
             return true
         }
-        val step = if ((event.modifiers() and 1) != 0) 0.001f else 0.005f
+        val step = if (event.hasShiftDown()) 0.001f else 0.005f
         val setting = HudPreferences.get(selected)
-        if (keyCode != 263 && keyCode != 262 && keyCode != 265 && keyCode != 264) {
+        if (keyCode != InputConstants.KEY_LEFT && keyCode != InputConstants.KEY_RIGHT && keyCode != InputConstants.KEY_UP && keyCode != InputConstants.KEY_DOWN) {
             return super.keyPressed(event)
         }
         val x = setting.x + when (keyCode) {
-            263 -> -step
-            262 -> step
+            InputConstants.KEY_LEFT -> -step
+            InputConstants.KEY_RIGHT -> step
             else -> 0.0f
         }
         val y = setting.y + when (keyCode) {
-            265 -> -step
-            264 -> step
+            InputConstants.KEY_UP -> -step
+            InputConstants.KEY_DOWN -> step
             else -> 0.0f
         }
         HudPreferences.setPosition(selected, x, y)
