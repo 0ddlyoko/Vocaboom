@@ -1426,8 +1426,8 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
 
     private fun saveDictionaryEntry(type: String, target: String, successNotice: String) {
         val alias = aliasField?.value?.trim() ?: ""
-        if (alias.length < 3) {
-            notice("Le mot doit contenir au moins 3 caractères")
+        if (alias.length < 2) {
+            notice("Le mot doit contenir au moins 2 caractères")
         } else if (Identifier.tryParse(target) == null) {
             notice("ID Minecraft invalide")
         } else {
