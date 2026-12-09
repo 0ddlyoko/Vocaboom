@@ -17,20 +17,23 @@ import java.nio.file.Files
 import kotlin.math.min
 
 internal class LanguageItemMatcher {
-    private val byLanguage = LinkedHashMap<String, HashMap<String, Target>>()
+    // Read by the audio worker, rebuilt on the client thread: always replaced whole, never changed in place.
+    @Volatile
+    private var byLanguage: Map<String, Map<String, Target>> = emptyMap()
     private var customAliases: List<ManagerClientState.DictionaryEntry> = listOf()
 
     fun rebuild(client: Minecraft) {
-        byLanguage.clear()
+        val rebuilt = LinkedHashMap<String, Map<String, Target>>()
         for (pack in LanguagePackManager.activePacks()) {
             val aliases = HashMap<String, Target>()
-            byLanguage[pack.id] = aliases
+            rebuilt[pack.id] = aliases
             val translations = loadTranslations(client, pack.id)
             registerMinecraftRegistry(client, pack.id, translations, aliases)
             builtInDictionary(client, pack.id)?.let { loadAliases(it, "vocaboom:dictionaries/${pack.id}.json", aliases) }
             packDictionary(pack)?.let { loadAliases(it, pack.dictionary.toString(), aliases) }
             loadCustomDictionary(pack.id, aliases)
         }
+        byLanguage = rebuilt
     }
 
     fun setCustomAliases(entries: List<ManagerClientState.DictionaryEntry>, client: Minecraft) {
