@@ -41,12 +41,12 @@ object TeamPingManager {
     fun pingAt(sender: ServerPlayer, requestedType: String?, world: ServerLevel, pos: BlockPos): Boolean {
         val team = sender.team
         if (team == null) {
-            sender.sendSystemMessage(Component.literal("§c[Equipe] Vous devez appartenir à une équipe."))
+            sender.sendSystemMessage(Component.literal("§c[Équipe] Vous devez appartenir à une équipe."))
             return false
         }
         val type = normalize(requestedType)
         if (type == "RASSEMBLEMENT") {
-            sender.sendSystemMessage(Component.literal("§c[Equipe] Utilisez /ping rally pour placer un point de ralliement."))
+            sender.sendSystemMessage(Component.literal("§c[Équipe] Utilisez /ping rally pour placer un point de ralliement."))
             return false
         }
         broadcast(team.name, sender.gameProfile.name, type, world, pos, 30)

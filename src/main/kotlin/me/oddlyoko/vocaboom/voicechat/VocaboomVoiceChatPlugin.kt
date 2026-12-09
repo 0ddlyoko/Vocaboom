@@ -216,7 +216,7 @@ object VocaboomVoiceChatPlugin : VoicechatPlugin {
     }
 
     private fun buildGroup(api: VoicechatServerApi, teamName: String, id: UUID, type: Group.Type): Group =
-        api.groupBuilder().setId(id).setName("Equipe $teamName").setPersistent(true).setHidden(true).setType(type).build()
+        api.groupBuilder().setId(id).setName("Équipe $teamName").setPersistent(true).setHidden(true).setType(type).build()
 
     fun removeTeamGroup(teamName: String?) {
         val api = serverApi
