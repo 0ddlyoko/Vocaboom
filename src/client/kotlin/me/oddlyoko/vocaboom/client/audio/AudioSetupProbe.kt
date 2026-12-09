@@ -7,7 +7,8 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 internal class AudioSetupProbe : AutoCloseable {
-    private val running = AtomicBoolean()
+    // One flag per capture run: an earlier run still winding down after stop() cannot end the new one.
+    private var running = AtomicBoolean()
 
     @Volatile
     private var level = 0.0f
@@ -27,8 +28,9 @@ internal class AudioSetupProbe : AutoCloseable {
     @Synchronized
     fun start() {
         stop()
-        running.set(true)
-        val worker = Thread(::capture, "Vocaboom-Audio-Test")
+        val run = AtomicBoolean(true)
+        running = run
+        val worker = Thread({ capture(run) }, "Vocaboom-Audio-Test")
         thread = worker
         worker.isDaemon = true
         worker.start()
@@ -53,7 +55,7 @@ internal class AudioSetupProbe : AutoCloseable {
         }
     }
 
-    private fun capture() {
+    private fun capture(run: AtomicBoolean) {
         var line: TargetDataLine? = null
         try {
             for (candidate in FORMATS) {
@@ -70,13 +72,11 @@ internal class AudioSetupProbe : AutoCloseable {
 
             val format = line.format
             captureFormat = format
-            recent = ByteArray(maxOf(4096, Math.round(format.frameRate) * format.frameSize * 3))
-            writePosition = 0
-            full = false
+            resetRecent(ByteArray(maxOf(4096, Math.round(format.frameRate) * format.frameSize * 3)))
             line.start()
             status = describe(format)
             val buffer = ByteArray(maxOf(1024, Math.round(format.frameRate / 40.0f) * format.frameSize))
-            while (running.get() && !Thread.currentThread().isInterrupted) {
+            while (run.get() && !Thread.currentThread().isInterrupted) {
                 val count = line.read(buffer, 0, buffer.size)
                 if (count > 0) {
                     monitor(buffer, count, format)
@@ -93,8 +93,15 @@ internal class AudioSetupProbe : AutoCloseable {
 
                 line.close()
             }
-            running.set(false)
+            run.set(false)
         }
+    }
+
+    @Synchronized
+    private fun resetRecent(buffer: ByteArray) {
+        recent = buffer
+        writePosition = 0
+        full = false
     }
 
     @Synchronized
