@@ -12,6 +12,7 @@ import net.minecraft.sounds.SoundEvents
 import net.minecraft.sounds.SoundSource
 import net.minecraft.world.effect.MobEffectInstance
 import net.minecraft.world.effect.MobEffects
+import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Blocks
 import java.util.UUID
 
@@ -118,7 +119,7 @@ object MicrophoneEnforcementManager {
             0 -> {
                 val position = player.blockPosition()
                 if (world.getBlockState(position).isAir) {
-                    world.setBlock(position, Blocks.COBWEB.defaultBlockState(), 18)
+                    world.setBlock(position, Blocks.COBWEB.defaultBlockState(), Block.UPDATE_CLIENTS or Block.UPDATE_KNOWN_SHAPE)
                     COBWEBS.add(TemporaryCobweb(player.uuid, world, position.immutable(), serverTicks + COBWEB_DURATION))
                 }
                 player.addEffect(MobEffectInstance(MobEffects.SLOWNESS, 140, 2))
@@ -167,7 +168,7 @@ object MicrophoneEnforcementManager {
 
     private fun removeCobweb(server: MinecraftServer, trap: TemporaryCobweb) {
         if (trap.world.server === server && trap.world.getBlockState(trap.position).`is`(Blocks.COBWEB)) {
-            trap.world.setBlock(trap.position, Blocks.AIR.defaultBlockState(), 18)
+            trap.world.setBlock(trap.position, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS or Block.UPDATE_KNOWN_SHAPE)
         }
     }
 

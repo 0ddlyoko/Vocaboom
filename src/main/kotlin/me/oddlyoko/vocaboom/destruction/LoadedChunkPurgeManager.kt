@@ -136,7 +136,7 @@ object LoadedChunkPurgeManager {
                     blockEntity.clearContent()
                     blockEntity.setChanged()
                 }
-                if (loaded.world.setBlock(cursor, Blocks.AIR.defaultBlockState(), 50)) {
+                if (loaded.world.setBlock(cursor, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS or Block.UPDATE_KNOWN_SHAPE or Block.UPDATE_SUPPRESS_DROPS)) {
                     removedThisTick++
                 }
             }

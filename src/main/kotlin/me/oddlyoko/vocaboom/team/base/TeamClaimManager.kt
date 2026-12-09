@@ -39,6 +39,7 @@ import net.minecraft.world.item.context.BlockPlaceContext
 import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.AbstractBannerBlock
+import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.storage.LevelResource
 import net.minecraft.world.phys.BlockHitResult
@@ -472,7 +473,7 @@ object TeamClaimManager {
         if (state.`is`(ModContent.CLAIM_STANDARD_BLOCK)) {
             val tier = radius.coerceIn(MIN_CLAIM_RADIUS, MAX_CLAIM_RADIUS)
             if (state.getValue(ClaimStandardBlock.TIER) != tier) {
-                world.setBlock(pos, state.setValue(ClaimStandardBlock.TIER, tier), 3)
+                world.setBlock(pos, state.setValue(ClaimStandardBlock.TIER, tier), Block.UPDATE_ALL)
             }
         } else if (state.block is AbstractBannerBlock) {
             BaseBannerVisuals.applyToPlacedBanner(world, pos, radius)
