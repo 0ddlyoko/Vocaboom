@@ -2228,8 +2228,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             val level = Minecraft.getInstance().level ?: return listOf()
             return level.registryAccess().lookupOrThrow(Registries.POTION).listElements().toList().mapNotNull { holder ->
                 val id = holder.unwrapKey().map { it.identifier() }.orElse(null) ?: return@mapNotNull null
-                val key = "${Items.POTION.descriptionId}.effect.${holder.value().name()}"
-                TargetOption(Component.translatable(key).string, id.toString())
+                TargetOption(Component.translatable(LanguageItemMatcher.potionKey(Items.POTION, holder.value())).string, id.toString())
             }
         }
 

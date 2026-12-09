@@ -12,7 +12,9 @@ import net.minecraft.core.registries.Registries
 import net.minecraft.resources.Identifier
 import net.minecraft.world.entity.EntityTypes
 import net.minecraft.world.item.BlockItem
+import net.minecraft.world.item.Item
 import net.minecraft.world.item.Items
+import net.minecraft.world.item.alchemy.Potion
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import kotlin.math.min
@@ -110,7 +112,7 @@ internal class LanguageItemMatcher {
             val id = VariantFamilies.potionFamilyId(location)
             val target = Target("potion", id)
             for (form in forms) {
-                val key = "${form.descriptionId}.effect.${entry.value().name()}"
+                val key = potionKey(form, entry.value())
                 addTranslated(translations, key, target, aliases, tokens, ambiguous)
             }
             if (language == "en_us") {
@@ -139,6 +141,9 @@ internal class LanguageItemMatcher {
     data class Match(val type: String, val id: Identifier, val alias: String, val language: String, val spoken: Int = 1)
 
     companion object {
+        /** Translation key of [potion] in [form] (potion, splash, lingering, tipped arrow): `item.minecraft.potion.effect.swiftness`. */
+        fun potionKey(form: Item, potion: Potion): String = "${form.descriptionId}.effect.${potion.name()}"
+
         private fun addTranslated(
             translations: JsonObject,
             key: String,
@@ -288,7 +293,7 @@ internal class LanguageItemMatcher {
                 val registry = level.registryAccess().lookupOrThrow(Registries.POTION)
                 for (entry in registry.listElements().toList()) {
                     val id = entry.unwrapKey().map { it.identifier() }.orElse(null) ?: continue
-                    val key = "${Items.POTION.descriptionId}.effect.${entry.value().name()}"
+                    val key = potionKey(Items.POTION, entry.value())
                     if (translations.has(key)) {
                         result.add(arrayOf(translations.get(key).asString, "${pack.id.uppercase()} · Potion · $id"))
                     }
