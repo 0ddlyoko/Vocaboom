@@ -32,6 +32,10 @@ internal class VoiceRecognitionService(
 ) {
     private val languagePacks = languagePacks.toList()
     private val running = AtomicBoolean(false)
+
+    // Bumped by each start(): a worker from an earlier run, still winding down, must not touch the new run's state.
+    @Volatile
+    private var generation = 0
     private val sharedAudio = ArrayBlockingQueue<ShortArray>(40)
     private val sharedAudioSink = Consumer<ShortArray> { acceptSharedAudio(it) }
     private var worker: Thread? = null
@@ -82,9 +86,11 @@ internal class VoiceRecognitionService(
             captureDescription = "Aucune langue installée ou active"
         } else if (running.compareAndSet(false, true)) {
             captureDescription = "Initialisation du microphone…"
+            sentInUtterance.clear()
+            val run = ++generation
             val shared = VocaboomVoiceChatPlugin.isClientAvailable()
             val thread = Thread(
-                { if (shared) listenSharedVoiceChat() else listenLocalMicrophone() },
+                { if (shared) listenSharedVoiceChat(run) else listenLocalMicrophone(run) },
                 if (shared) "Vocaboom-VoiceChat" else "Vocaboom-Micro",
             )
             worker = thread
@@ -101,8 +107,10 @@ internal class VoiceRecognitionService(
         worker?.interrupt()
     }
 
-    private fun listenLocalMicrophone() {
-        if (!modelsPresent()) {
+    private fun isCurrent(run: Int): Boolean = running.get() && generation == run && !Thread.currentThread().isInterrupted
+
+    private fun listenLocalMicrophone(run: Int) {
+        if (!modelsPresent(run)) {
             return
         }
         var sessions: List<ModelSession> = emptyList()
@@ -115,7 +123,7 @@ internal class VoiceRecognitionService(
                 announceFormat(format)
                 val sourceFrames = maxOf(1, Math.round(format.sampleRate / 50.0f))
                 val buffer = ByteArray(sourceFrames * format.frameSize)
-                while (running.get() && !Thread.currentThread().isInterrupted) {
+                while (isCurrent(run)) {
                     val count = microphone.read(buffer, 0, buffer.size)
                     if (count > 0) {
                         val recognitionAudio = downsampler.convert(buffer, count)
@@ -125,15 +133,17 @@ internal class VoiceRecognitionService(
                 microphone.stop()
             }
         } catch (exception: Exception) {
-            fail("Micro/reconnaissance indisponible : ${exception.message}")
+            fail(run, "Micro/reconnaissance indisponible : ${exception.message}")
         } finally {
             closeSessions(sessions)
-            running.set(false)
+            if (generation == run) {
+                running.set(false)
+            }
         }
     }
 
-    private fun listenSharedVoiceChat() {
-        if (!modelsPresent()) {
+    private fun listenSharedVoiceChat(run: Int) {
+        if (!modelsPresent(run)) {
             return
         }
         VocaboomVoiceChatPlugin.setClientAudioSink(sharedAudioSink)
@@ -141,7 +151,7 @@ internal class VoiceRecognitionService(
         try {
             sessions = openSessions()
             captureDescription = "Simple Voice Chat · 48 kHz / 16 bits · ${languagePacks.size} langue(s)"
-            while (running.get() && !Thread.currentThread().isInterrupted) {
+            while (isCurrent(run)) {
                 val frame = sharedAudio.poll(250L, TimeUnit.MILLISECONDS)
                 if (frame != null) {
                     processRecognitionAudio(sessions, downsampleVoiceChat(frame))
@@ -150,12 +160,14 @@ internal class VoiceRecognitionService(
         } catch (ignored: InterruptedException) {
             Thread.currentThread().interrupt()
         } catch (exception: Exception) {
-            fail("Flux Simple Voice Chat indisponible : ${exception.message}")
+            fail(run, "Flux Simple Voice Chat indisponible : ${exception.message}")
         } finally {
             closeSessions(sessions)
-            VocaboomVoiceChatPlugin.clearClientAudioSink(sharedAudioSink)
-            sharedAudio.clear()
-            running.set(false)
+            if (generation == run) {
+                VocaboomVoiceChatPlugin.clearClientAudioSink(sharedAudioSink)
+                sharedAudio.clear()
+                running.set(false)
+            }
         }
     }
 
@@ -195,10 +207,10 @@ internal class VoiceRecognitionService(
         }
     }
 
-    private fun modelsPresent(): Boolean {
+    private fun modelsPresent(run: Int): Boolean {
         for (pack in languagePacks) {
             if (!Files.isDirectory(pack.model)) {
-                fail("Modèle vocal introuvable pour ${pack.id}")
+                fail(run, "Modèle vocal introuvable pour ${pack.id}")
                 return false
             }
         }
@@ -255,7 +267,10 @@ internal class VoiceRecognitionService(
         }
     }
 
-    private fun fail(message: String) {
+    private fun fail(run: Int, message: String) {
+        if (generation != run) {
+            return
+        }
         running.set(false)
         captureDescription = "Erreur : $message"
         client.execute {
