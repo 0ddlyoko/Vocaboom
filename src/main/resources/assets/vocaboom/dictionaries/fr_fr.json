@@ -256,7 +256,7 @@
     {"words": ["briques de pierre", "brique de pierre", "stone bricks"], "type": "block", "target": "minecraft:stone_bricks"},
     {"words": ["pancarte suspendue biscornue murale"], "type": "block", "target": "minecraft:warped_wall_hanging_sign"},
     {"words": ["pancarte biscornue murale"], "type": "block", "target": "minecraft:warped_wall_sign"},
-    {"words": ["beau", "beaux", "haut", "hauts", "oh", "eaux"], "type": "block", "target": "minecraft:water"},
+    {"words": ["beau", "beaux", "haut", "hauts", "oh", "au", "eaux"], "type": "block", "target": "minecraft:water"},
     {"words": ["vert", "verte", "verts", "vers", "ver", "verres"], "type": "family", "target": "vocaboom:glass"},
     {"words": ["fers"], "type": "block", "target": "minecraft:iron_ore"},
     {"words": ["hors", "ors"], "type": "block", "target": "minecraft:gold_ore"},
@@ -270,6 +270,9 @@
     {"words": ["sel"], "type": "item", "target": "minecraft:saddle"},
     {"words": ["blés", "bled"], "type": "item", "target": "minecraft:wheat"},
     {"words": ["houx"], "type": "family", "target": "vocaboom:hoes"},
-    {"words": ["chas"], "type": "entity", "target": "minecraft:cat"}
+    {"words": ["chas"], "type": "entity", "target": "minecraft:cat"},
+    {"words": ["dior"], "type": "block", "target": "minecraft:diorite"},
+    {"words": ["granit"], "type": "block", "target": "minecraft:granite"},
+    {"words": ["hésite", "on hésite", "ande", "visite"], "type": "block", "target": "minecraft:andesite"}
   ]
 }
