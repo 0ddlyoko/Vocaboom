@@ -255,8 +255,7 @@ internal class HudEditorScreen(private val parent: Screen) : Screen(Component.li
         return BottomLayout(y, moduleX, y + 8, moduleW, controlsX, y + 8)
     }
 
-    private fun trim(text: String, maxWidth: Int): String =
-        if (font.width(text) <= maxWidth) text else "${font.plainSubstrByWidth(text, max(1, maxWidth - 8))}…"
+    private fun trim(text: String, maxWidth: Int): String = font.trimToWidth(text, maxWidth)
 
     private data class BottomLayout(val y: Int, val moduleX: Int, val moduleY: Int, val moduleW: Int, val controlsX: Int, val controlsY: Int)
 
@@ -268,8 +267,5 @@ internal class HudEditorScreen(private val parent: Screen) : Screen(Component.li
         private const val CYAN = -11936301
         private const val WHITE = -1117185
         private const val MUTED = -7760209
-
-        private fun inside(mouseX: Double, mouseY: Double, x: Int, y: Int, w: Int, h: Int): Boolean =
-            mouseX >= x.toDouble() && mouseX < (x + w).toDouble() && mouseY >= y.toDouble() && mouseY < (y + h).toDouble()
     }
 }

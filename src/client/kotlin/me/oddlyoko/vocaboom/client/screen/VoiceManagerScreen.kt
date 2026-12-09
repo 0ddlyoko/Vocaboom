@@ -8,6 +8,16 @@ import me.oddlyoko.vocaboom.client.audio.MicrophonePreferences
 import me.oddlyoko.vocaboom.client.hud.HudPreferences
 import me.oddlyoko.vocaboom.client.language.LanguageItemMatcher
 import me.oddlyoko.vocaboom.client.language.LanguagePackManager
+import me.oddlyoko.vocaboom.client.screen.Palette.BG
+import me.oddlyoko.vocaboom.client.screen.Palette.BORDER
+import me.oddlyoko.vocaboom.client.screen.Palette.CYAN
+import me.oddlyoko.vocaboom.client.screen.Palette.GREEN
+import me.oddlyoko.vocaboom.client.screen.Palette.MUTED
+import me.oddlyoko.vocaboom.client.screen.Palette.PURPLE
+import me.oddlyoko.vocaboom.client.screen.Palette.RED
+import me.oddlyoko.vocaboom.client.screen.Palette.SURFACE
+import me.oddlyoko.vocaboom.client.screen.Palette.SURFACE_2
+import me.oddlyoko.vocaboom.client.screen.Palette.WHITE
 import me.oddlyoko.vocaboom.network.DictionaryUpdatePayload
 import me.oddlyoko.vocaboom.network.FamiliesUpdatePayload
 import me.oddlyoko.vocaboom.network.ManagerSettingsPayload
@@ -2039,11 +2049,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         noticeUntil = System.currentTimeMillis() + 2800L
     }
 
-    private fun trim(text: String, maxWidth: Int): String = when {
-        maxWidth <= 8 -> ""
-        font.width(text) <= maxWidth -> text
-        else -> "${font.plainSubstrByWidth(text, max(1, maxWidth - 8))}…"
-    }
+    private fun trim(text: String, maxWidth: Int): String = font.trimToWidth(text, maxWidth)
 
     private enum class Tab(val shortLabel: String, val label: String, val compactLabel: String, val title: String, val subtitle: String) {
         DASHBOARD("D", "Accueil", "ACCUEIL", "TABLEAU DE BORD", "Vue d'ensemble du système vocal"),
@@ -2195,16 +2201,6 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             ManagerSettingsPayload.ALL_PLAYERS,
             ManagerSettingsPayload.DROP_CONTENTS,
         )
-        private const val BG = 0xFF070A12.toInt()
-        private const val SURFACE = 0xFF101726.toInt()
-        private const val SURFACE_2 = 0xFF151F32.toInt()
-        private const val BORDER = 0xFF2A3852.toInt()
-        private const val PURPLE = 0xFFA285FF.toInt()
-        private const val CYAN = 0xFF49DDD3.toInt()
-        private const val GREEN = 0xFF5CE69A.toInt()
-        private const val RED = 0xFFFF687F.toInt()
-        private const val WHITE = 0xFFEEF3FF.toInt()
-        private const val MUTED = 0xFF8996AF.toInt()
         private const val OPTION_ROW_H = 13
         private const val MAX_FAMILY_MEMBERS = 256
         private const val NONE_TARGET = "${Vocaboom.MOD_ID}:none"
@@ -2287,16 +2283,6 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             registry.sortBy { it[0].lowercase(Locale.FRENCH) }
             result.addAll(registry)
             return result
-        }
-
-        private fun inside(mx: Double, my: Double, x: Int, y: Int, w: Int, h: Int): Boolean =
-            mx >= x && mx < x + w && my >= y && my < y + h
-
-        private fun panel(context: GuiGraphicsExtractor, x: Int, y: Int, w: Int, h: Int, fill: Int, border: Int) {
-            if (w > 1 && h > 1) {
-                context.fill(x, y, x + w, y + h, border)
-                context.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill)
-            }
         }
     }
 }

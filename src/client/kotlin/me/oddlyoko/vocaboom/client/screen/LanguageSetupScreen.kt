@@ -6,6 +6,16 @@ import me.oddlyoko.vocaboom.client.audio.AudioDeviceManager
 import me.oddlyoko.vocaboom.client.audio.AudioSetupProbe
 import me.oddlyoko.vocaboom.client.audio.MicrophonePreferences
 import me.oddlyoko.vocaboom.client.language.LanguagePackManager
+import me.oddlyoko.vocaboom.client.screen.Palette.BG
+import me.oddlyoko.vocaboom.client.screen.Palette.BORDER
+import me.oddlyoko.vocaboom.client.screen.Palette.CYAN
+import me.oddlyoko.vocaboom.client.screen.Palette.GREEN
+import me.oddlyoko.vocaboom.client.screen.Palette.MUTED
+import me.oddlyoko.vocaboom.client.screen.Palette.PURPLE
+import me.oddlyoko.vocaboom.client.screen.Palette.RED
+import me.oddlyoko.vocaboom.client.screen.Palette.SURFACE
+import me.oddlyoko.vocaboom.client.screen.Palette.SURFACE_2
+import me.oddlyoko.vocaboom.client.screen.Palette.WHITE
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.input.MouseButtonEvent
@@ -82,7 +92,7 @@ internal class LanguageSetupScreen(
     }
 
     private fun drawAudio(context: GuiGraphicsExtractor, x: Int, y: Int, w: Int, h: Int, mouseX: Int, mouseY: Int) {
-        panel(context, x, y, w, h, PANEL, BORDER)
+        panel(context, x, y, w, h, SURFACE, BORDER)
         context.text(font, "1 · SON", x + 10, y + 9, PURPLE)
         context.text(font, trim(probe.status(), w - 64), x + 52, y + 9, WHITE)
         val meterY = y + 27
@@ -107,7 +117,7 @@ internal class LanguageSetupScreen(
     }
 
     private fun drawLanguages(context: GuiGraphicsExtractor, x: Int, y: Int, w: Int, h: Int, mouseX: Int, mouseY: Int) {
-        panel(context, x, y, w, h, PANEL, BORDER)
+        panel(context, x, y, w, h, SURFACE, BORDER)
         context.text(font, if (firstRun) "2 · LANGUES" else "LANGUES DISPONIBLES", x + 10, y + 9, CYAN)
         context.text(font, trim("SMALL ≈300 Mo RAM · NORMAL jusqu’à 16 Go RAM", w - 96), x + 82, y + 9, MUTED)
         val languages = LanguagePackManager.catalogLanguages()
@@ -145,7 +155,7 @@ internal class LanguageSetupScreen(
         val secondary = language.id == MicrophonePreferences.secondaryLanguage() && installed
         val accent = if (primary) GREEN else if (secondary) CYAN else PURPLE
         val hover = inside(mouseX.toDouble(), mouseY.toDouble(), x, y, w, 30)
-        panel(context, x, y, w, 30, if (hover) PANEL_HOVER else -15985630, if (expanded) accent else BORDER)
+        panel(context, x, y, w, 30, if (hover) SURFACE_2 else -15985630, if (expanded) accent else BORDER)
         context.text(font, if (expanded) "▼" else "▶", x + 8, y + 11, accent)
         context.text(font, language.nativeName, x + 23, y + 7, WHITE)
         val installedVariant = if (installed) " · ${LanguagePackManager.installedVariant(language.id).uppercase()}" else ""
@@ -178,7 +188,7 @@ internal class LanguageSetupScreen(
         val state = LanguagePackManager.state(pack.id, pack.variant)
         val accent = if (pack.variant == "small") CYAN else PURPLE
         val hover = inside(mouseX.toDouble(), mouseY.toDouble(), x, y, w, h)
-        panel(context, x, y, w, h, if (hover) PANEL_HOVER else -16117475, if (installed) (if (primary) GREEN else accent) else BORDER)
+        panel(context, x, y, w, h, if (hover) SURFACE_2 else -16117475, if (installed) (if (primary) GREEN else accent) else BORDER)
         val title = pack.variantName.uppercase() + if (pack.recommended) " · RECOMMANDÉ" else " · HAUTE PRÉCISION"
         context.text(font, title, x + 9, y + 7, if (installed) GREEN else accent)
         val size = if (pack.archiveSize >= 1073741824L) {
@@ -466,7 +476,7 @@ internal class LanguageSetupScreen(
         enabled: Boolean,
     ) {
         val hover = enabled && inside(mouseX.toDouble(), mouseY.toDouble(), x, y, w, h)
-        panel(context, x, y, w, h, if (hover) PANEL_HOVER else -15656406, if (enabled) (if (hover) accent else BORDER) else -14341062)
+        panel(context, x, y, w, h, if (hover) SURFACE_2 else -15656406, if (enabled) (if (hover) accent else BORDER) else -14341062)
         context.centeredText(
             font, trim(label, w - 8), x + w / 2, y + max(5, (h - 8) / 2),
             if (enabled) (if (hover) accent else WHITE) else MUTED,
@@ -486,11 +496,7 @@ internal class LanguageSetupScreen(
         noticeUntil = System.currentTimeMillis() + 3200L
     }
 
-    private fun trim(value: String, maxWidth: Int): String = when {
-        maxWidth <= 8 -> ""
-        font.width(value) <= maxWidth -> value
-        else -> "${font.plainSubstrByWidth(value, max(1, maxWidth - 8))}…"
-    }
+    private fun trim(value: String, maxWidth: Int): String = font.trimToWidth(value, maxWidth)
 
     private data class Layout(
         val x: Int,
@@ -506,25 +512,5 @@ internal class LanguageSetupScreen(
     )
 
     companion object {
-        private const val BG = -16315886
-        private const val PANEL = -15722457
-        private const val PANEL_HOVER = -15260614
-        private const val BORDER = -13943976
-        private const val PURPLE = -5666305
-        private const val CYAN = -12001580
-        private const val GREEN = -10557284
-        private const val RED = -37758
-        private const val WHITE = -1051393
-        private const val MUTED = -7759693
-
-        private fun inside(mx: Double, my: Double, x: Int, y: Int, w: Int, h: Int): Boolean =
-            mx >= x.toDouble() && mx < (x + w).toDouble() && my >= y.toDouble() && my < (y + h).toDouble()
-
-        private fun panel(context: GuiGraphicsExtractor, x: Int, y: Int, w: Int, h: Int, fill: Int, border: Int) {
-            if (w > 1 && h > 1) {
-                context.fill(x, y, x + w, y + h, border)
-                context.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill)
-            }
-        }
     }
 }
