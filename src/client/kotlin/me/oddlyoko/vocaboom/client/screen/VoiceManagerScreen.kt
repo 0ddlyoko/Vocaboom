@@ -581,8 +581,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         val x = l.contentX + 6
         val y = l.contentY + 5
         val w = l.contentW - 12
-        val h = l.contentH - 10
-        val numericH = if (compact()) 52 else 58
+        val numericH = rulesNumericH()
         panel(context, x, y, w, numericH, SURFACE, BORDER)
         val numericColumnW = w / 3
         val numericLabels = if (compact()) {
@@ -599,10 +598,6 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             }
         }
 
-        val applyH = if (compact()) 21 else 27
-        val applyY = y + h - applyH
-        val togglesY = y + numericH + 4
-        val available = max(1, applyY - togglesY - 4)
         val labels = if (compact()) {
             arrayOf("Blocs", "Inventaires", "Objets au sol", "Passifs", "Hostiles", "Pièges micro", "Tous joueurs", "Lâcher contenu")
         } else {
@@ -613,33 +608,50 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             "Celui qui parle, ou tout le monde",
             "Autour de celui qui parle, ou partout",
             "Mort dans le rayon",
-            "Type prononcé à 6 blocs",
+            "Type prononcé à ${SpokenTargets.HOSTILE_TRIGGER_RADIUS} blocs",
             "Temporaires et non mortels",
             "Blocs, inventaires et sol de tous les joueurs",
             "Coffres, fours… vident leur contenu au sol",
         )
-        val flags = RULE_FLAGS
-        val columns = if (compact()) 2 else 1
-        val rows = (flags.size + columns - 1) / columns
-        val rowH = max(18, min(34, available / rows))
-        val cellW = w / columns
-
-        for (i in flags.indices) {
-            val column = i % columns
-            val row = i / columns
-            drawToggle(context, x + column * cellW, togglesY + row * rowH, cellW - (if (column + 1 < columns) 2 else 0), rowH - 2, labels[i], details[i], flags[i], mouseX, mouseY)
+        for (i in RULE_FLAGS.indices) {
+            val r = ruleToggle(l, i)
+            drawToggle(context, r.x, r.y, r.w, r.h, labels[i], details[i], RULE_FLAGS[i], mouseX, mouseY)
         }
 
-        val applyW = min(174, max(110, w / 2))
+        val apply = applyButton(l)
         val canManage = ManagerClientState.canManage()
-        val hover = canManage && inside(mouseX.toDouble(), mouseY.toDouble(), x + w - applyW, applyY, applyW, applyH)
-        panel(context, x + w - applyW, applyY, applyW, applyH, if (canManage) (if (hover) 0xFF765DE0.toInt() else 0xFF5945AD.toInt()) else 0xFF242A37.toInt(), if (canManage) PURPLE else 0xFF3B4352.toInt())
+        val hover = canManage && apply.contains(mouseX.toDouble(), mouseY.toDouble())
+        panel(context, apply.x, apply.y, apply.w, apply.h, if (canManage) (if (hover) 0xFF765DE0.toInt() else 0xFF5945AD.toInt()) else 0xFF242A37.toInt(), if (canManage) PURPLE else 0xFF3B4352.toInt())
         val applyText = if (canManage) (if (compact()) "APPLIQUER" else "APPLIQUER AU SERVEUR") else "VERROUILLÉ · OP REQUIS"
-        context.centeredText(font, applyText, x + w - applyW / 2, applyY + max(6, (applyH - 8) / 2), if (canManage) WHITE else MUTED)
+        context.centeredText(font, applyText, apply.x + apply.w / 2, apply.y + max(6, (apply.h - 8) / 2), if (canManage) WHITE else MUTED)
         if (!compact()) {
             val permission = if (canManage) "Autorisation opérateur confirmée" else "Lecture seule · opérateur niveau 2 requis"
-            context.text(font, permission, x, applyY + 9, if (canManage) GREEN else MUTED)
+            context.text(font, permission, x, apply.y + 9, if (canManage) GREEN else MUTED)
         }
+    }
+
+    /** Height of the numeric settings panel at the top of the Règles tab. */
+    private fun rulesNumericH(): Int = if (compact()) 52 else 58
+
+    private fun applyButton(l: Layout): Rect {
+        val w = l.contentW - 12
+        val applyH = if (compact()) 21 else 27
+        val applyW = min(174, max(110, w / 2))
+        return Rect(l.contentX + 6 + w - applyW, l.contentY + 5 + l.contentH - 10 - applyH, applyW, applyH)
+    }
+
+    /** Rule toggle [index]: one column of rows, or two columns in the compact layout, between the numbers and Apply. */
+    private fun ruleToggle(l: Layout, index: Int): Rect {
+        val x = l.contentX + 6
+        val w = l.contentW - 12
+        val togglesY = l.contentY + 5 + rulesNumericH() + 4
+        val available = max(1, applyButton(l).y - togglesY - 4)
+        val columns = if (compact()) 2 else 1
+        val rows = (RULE_FLAGS.size + columns - 1) / columns
+        val rowH = max(18, min(34, available / rows))
+        val cellW = w / columns
+        val column = index % columns
+        return Rect(x + column * cellW, togglesY + index / columns * rowH, cellW - (if (column + 1 < columns) 2 else 0), rowH - 2)
     }
 
     private fun drawToggle(context: GuiGraphicsExtractor, x: Int, y: Int, w: Int, h: Int, label: String, detail: String, flag: Int, mouseX: Int, mouseY: Int) {
@@ -1271,34 +1283,12 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             return true
         }
 
-        val x = l.contentX + 6
-        val y = l.contentY + 5
-        val w = l.contentW - 12
-        val h = l.contentH - 10
-        val numericH = if (compact()) 52 else 58
-        val applyH = if (compact()) 21 else 27
-        val applyY = y + h - applyH
-        val togglesY = y + numericH + 4
-        val available = max(1, applyY - togglesY - 4)
-        val flags = RULE_FLAGS
-        val columns = if (compact()) 2 else 1
-        val rows = (flags.size + columns - 1) / columns
-        val rowH = max(18, min(34, available / rows))
-        val cellW = w / columns
-
-        for (i in flags.indices) {
-            val column = i % columns
-            val row = i / columns
-            val cellX = x + column * cellW
-            val clickW = cellW - (if (column + 1 < columns) 2 else 0)
-            if (inside(mouseX, mouseY, cellX, togglesY + row * rowH, clickW, rowH - 2)) {
-                localFlags = localFlags xor flags[i]
-                return true
-            }
+        val toggle = RULE_FLAGS.indices.firstOrNull { ruleToggle(l, it).contains(mouseX, mouseY) }
+        if (toggle != null) {
+            localFlags = localFlags xor RULE_FLAGS[toggle]
+            return true
         }
-
-        val applyW = min(174, max(110, w / 2))
-        if (inside(mouseX, mouseY, x + w - applyW, applyY, applyW, applyH)) {
+        if (applyButton(l).contains(mouseX, mouseY)) {
             applySettings()
             return true
         }
