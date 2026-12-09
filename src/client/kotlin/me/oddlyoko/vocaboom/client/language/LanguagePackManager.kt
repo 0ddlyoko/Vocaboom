@@ -4,6 +4,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import me.oddlyoko.vocaboom.Vocaboom
 import me.oddlyoko.vocaboom.client.audio.MicrophonePreferences
+import me.oddlyoko.vocaboom.dictionary.ServerDictionary
 import me.oddlyoko.vocaboom.util.stringOr
 import net.fabricmc.loader.api.FabricLoader
 import java.io.BufferedInputStream
@@ -374,7 +375,7 @@ internal object LanguagePackManager {
         val variant = normalizeVariant(rawVariant)
         val size = obj.get("archive_size").asLong
         val hash = obj.get("sha256").asString
-        if (id.matches(Regex("[a-z]{2,3}_[a-z0-9]{2,8}")) && size > 0L && size <= MAX_ARCHIVE_SIZE && hash.matches(Regex("(?i)[a-f0-9]{64}"))) {
+        if (id.matches(ServerDictionary.LANGUAGE_ID) && size > 0L && size <= MAX_ARCHIVE_SIZE && hash.matches(Regex("(?i)[a-f0-9]{64}"))) {
             val uri = URI.create(obj.get("download_url").asString)
             if ("https".equals(uri.scheme, ignoreCase = true)) {
                 val small = variant == "small"

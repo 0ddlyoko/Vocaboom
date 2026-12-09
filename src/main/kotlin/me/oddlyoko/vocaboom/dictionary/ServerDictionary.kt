@@ -19,6 +19,8 @@ object ServerDictionary {
     private val GSON: Gson = GsonBuilder().setPrettyPrinting().create()
     private const val MAX_ENTRIES = 512
     /** `none` masks a word the game or a word list already knows. */
+    /** A Minecraft language code such as fr_fr; also the id of a language pack. */
+    val LANGUAGE_ID = Regex("[a-z]{2,3}_[a-z0-9]{2,8}")
     private val TYPES = setOf("item", "block", "entity", "potion", "family", "none")
     private val ENTRIES = ArrayList<Entry>()
     private var file: Path? = null
@@ -65,7 +67,7 @@ object ServerDictionary {
                 if (type !in TYPES || id == null || id.toString().length > 128 || !validTarget(type, id)) {
                     return UpdateResult(false, "Cible invalide pour « $alias »")
                 }
-                if (language != "all" && !language.matches(Regex("[a-z]{2,3}_[a-z0-9]{2,8}"))) {
+                if (language != "all" && !language.matches(LANGUAGE_ID)) {
                     return UpdateResult(false, "Langue invalide pour « $alias »")
                 }
                 if (!seen.add("$language|${alias.lowercase()}")) {

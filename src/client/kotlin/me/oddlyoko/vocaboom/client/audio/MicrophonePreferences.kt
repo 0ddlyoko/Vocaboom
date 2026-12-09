@@ -3,6 +3,7 @@ package me.oddlyoko.vocaboom.client.audio
 import com.google.gson.Gson
 import com.google.gson.JsonParser
 import me.oddlyoko.vocaboom.Vocaboom
+import me.oddlyoko.vocaboom.dictionary.ServerDictionary
 import me.oddlyoko.vocaboom.util.writeStringAtomically
 import net.fabricmc.loader.api.FabricLoader
 import java.nio.charset.StandardCharsets
@@ -152,6 +153,6 @@ internal object MicrophonePreferences {
             return ""
         }
         val normalized = value.lowercase().trim { it <= ' ' }
-        return if (normalized.matches(Regex("[a-z]{2,3}_[a-z0-9]{2,8}"))) normalized else ""
+        return if (normalized.matches(ServerDictionary.LANGUAGE_ID)) normalized else ""
     }
 }
