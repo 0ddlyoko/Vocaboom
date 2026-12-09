@@ -160,11 +160,9 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             }
 
             Tab.TEAM_CHAT -> {
-                val x = l.contentX + 6
-                val y = l.contentY + l.contentH - 27
-                val w = max(80, l.contentW - 104)
+                val input = teamChatLayout(l).input
                 teamChatField = addRenderableWidget(
-                    EditBox(font, x, y, w, 22, Component.literal("Message d'équipe")).apply {
+                    EditBox(font, input.x, input.y, input.w, input.h, Component.literal("Message d'équipe")).apply {
                         setHint(Component.literal("Écrire uniquement à votre équipe…"))
                         setMaxLength(240)
                     }
@@ -957,29 +955,24 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
     }
 
     private fun drawTeamChat(context: GuiGraphicsExtractor, l: Layout, mouseX: Int, mouseY: Int) {
+        val c = teamChatLayout(l)
         val x = l.contentX + 6
         val y = l.contentY + 5
         val w = l.contentW - 12
-        val inputY = l.contentY + l.contentH - 27
+        val inputY = c.input.y
         panel(context, x, y, w, max(30, inputY - y - 5), SURFACE, BORDER)
         val teamName = ManagerClientState.viewerTeam()
         val header = if (teamName.isBlank()) "CHAT D'ÉQUIPE · AUCUNE ÉQUIPE" else "CHAT PRIVÉ · $teamName"
         context.text(font, header, x + 9, y + 8, if (teamName.isBlank()) MUTED else CYAN)
         context.text(font, "Visible uniquement par les membres connectés", x + 9, y + 21, MUTED)
-        val labels = arrayOf("DANGER", "ENNEMI", "RESSOURCE")
-        val gap = 4
-        val pingY = y + 36
-        val pingW = max(1, (w - gap * 2) / 3)
-
-        for (i in labels.indices) {
-            val bx = x + i * (pingW + gap)
-            val bw = if (i == labels.size - 1) w - i * (pingW + gap) else pingW
+        val pingY = c.pings.first().y
+        for ((i, b) in c.pings.withIndex()) {
             val accent = when (i) {
                 0 -> RED
                 1 -> 0xFFFF963F.toInt()
                 else -> GREEN
             }
-            audioButton(context, bx, pingY, bw, 20, "PING ${labels[i]}", mouseX, mouseY, accent)
+            audioButton(context, b.x, b.y, b.w, b.h, "PING ${PING_TYPES[i]}", mouseX, mouseY, accent)
         }
 
         context.text(font, trim("Commande : /ping <danger|ennemi|ressource|rally> [cible]", w - 18), x + 9, pingY + 25, PURPLE)
@@ -1004,8 +997,21 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             context.centeredText(font, empty, x + w / 2, messagesTop + 18, MUTED)
         }
 
-        val sendX = x + w - 92
-        audioButton(context, sendX, inputY, 92, 22, "ENVOYER", mouseX, mouseY, CYAN)
+        audioButton(context, c.send.x, c.send.y, c.send.w, c.send.h, "ENVOYER", mouseX, mouseY, CYAN)
+    }
+
+    /** Team chat: the three ping buttons, the message field and its send button. */
+    private fun teamChatLayout(l: Layout): TeamChatLayout {
+        val x = l.contentX + 6
+        val w = l.contentW - 12
+        val inputY = l.contentY + l.contentH - 27
+        val pingY = l.contentY + 5 + 36
+        val gap = 4
+        val pingW = max(1, (w - gap * 2) / 3)
+        val pings = PING_TYPES.indices.map { i ->
+            Rect(x + i * (pingW + gap), pingY, if (i == PING_TYPES.size - 1) w - i * (pingW + gap) else pingW, 20)
+        }
+        return TeamChatLayout(pings, Rect(x, inputY, max(80, l.contentW - 104), 22), Rect(x + w - 92, inputY, 92, 22))
     }
 
     private fun drawTeams(context: GuiGraphicsExtractor, l: Layout, mouseX: Int, mouseY: Int) {
@@ -1586,31 +1592,18 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
     }
 
     private fun handleTeamChatClick(l: Layout, mouseX: Double, mouseY: Double): Boolean {
-        val x = l.contentX + 6
-        val y = l.contentY + 5
-        val w = l.contentW - 12
-        val inputY = l.contentY + l.contentH - 27
-        if (inside(mouseX, mouseY, x + w - 92, inputY, 92, 22)) {
+        val c = teamChatLayout(l)
+        if (c.send.contains(mouseX, mouseY)) {
             sendTeamChat()
             return true
         }
-
-        val pingY = y + 36
-        val gap = 4
-        val pingW = max(1, (w - gap * 2) / 3)
-        val types = arrayOf("DANGER", "ENNEMI", "RESSOURCE")
-
-        for (i in types.indices) {
-            val bx = x + i * (pingW + gap)
-            val bw = if (i == types.size - 1) w - i * (pingW + gap) else pingW
-            if (inside(mouseX, mouseY, bx, pingY, bw, 20)) {
-                sendTeamAction("ping", "", types[i])
-                notice("Ping ${types[i].lowercase(Locale.FRENCH)} envoyé")
-                return true
-            }
+        val ping = c.pings.indexOfFirst { it.contains(mouseX, mouseY) }
+        if (ping < 0) {
+            return false
         }
-
-        return false
+        sendTeamAction("ping", "", PING_TYPES[ping])
+        notice("Ping ${PING_TYPES[ping].lowercase(Locale.FRENCH)} envoyé")
+        return true
     }
 
     private fun sendTeamChat() {
@@ -2074,6 +2067,8 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
         fun bottom(): Int = y + h
     }
 
+    private data class TeamChatLayout(val pings: List<Rect>, val input: Rect, val send: Rect)
+
     /** The microphone card (x, y, cardW, topH) is also the dashboard's only click target. */
     private data class DashboardLayout(val x: Int, val y: Int, val w: Int, val gap: Int, val cardW: Int, val topH: Int)
 
@@ -2195,6 +2190,7 @@ class VoiceManagerScreen : Screen(Component.literal("Gestionnaire Vocaboom")) {
             ManagerSettingsPayload.DROP_CONTENTS,
         )
         private const val OPTION_ROW_H = 13
+        private val PING_TYPES = arrayOf("DANGER", "ENNEMI", "RESSOURCE")
         private const val MAX_FAMILY_MEMBERS = 256
         private const val NONE_TARGET = "${Vocaboom.MOD_ID}:none"
         private const val RESET_TEXT = "Supprime tous les mots ajoutés, modifiés ou masqués sur le serveur et toutes les familles créées ou modifiées. " +
